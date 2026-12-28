@@ -62,6 +62,6 @@ Verwende möglichst HTTPS und ein Konto mit Leserechten. Zugangsdaten gehören i
 
 ## Wechsel von einer älteren Version
 
-Sichere vor dem Update die Konfiguration. Bei einer Einzelquelle aus Version 0.1.0 schreibt REST Bridge beim ersten Speichern oder Löschen das neue Format. Für eine Rückkehr zu 0.1.0 benötigst du die Sicherung.
+Sichere vor dem Update die Konfiguration. Überspringe Version 0.9.2, da deren Installer die Einstellungen löscht. Ab 0.9.3 übernimmt das Update die gespeicherten Einstellungen. Bei einer Einzelquelle aus Version 0.1.0 schreibt REST Bridge beim ersten Speichern oder Löschen das neue Format. Für eine Rückkehr zu 0.1.0 benötigst du die Sicherung.
 
 Falls Quellen bisher unterschiedliche Broker verwenden, prüfe vor dem Bestätigen des gemeinsamen Brokers, ob alle Empfänger dort ihre Topics abonnieren können. Bis zur Bestätigung bleiben die bisherigen Ziele erhalten.

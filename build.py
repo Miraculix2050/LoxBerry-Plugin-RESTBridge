@@ -17,7 +17,7 @@ assert cfg["AUTOUPDATE"].getboolean("AUTOMATIC_UPDATES")
 assert cfg["AUTOUPDATE"]["RELEASECFG"] == repo + "/releases/latest/download/release.cfg"
 target = root / "dist" / f"LoxBerry-Plugin-RESTBridge-{version}.zip"
 target.parent.mkdir(exist_ok=True)
-files = ["bin/vendor/python_jsonpath-2.4.1-py3-none-any.whl", "plugin.cfg", "postroot.sh", "uninstall/uninstall.sh", "icons/icon.svg",
+files = ["bin/vendor/python_jsonpath-2.4.1-py3-none-any.whl", "plugin.cfg", "postroot.sh", "preupgrade.sh", "uninstall/uninstall.sh", "icons/icon.svg",
          "dpkg/apt", "bin/bridge.py", "bin/ui.html", "bin/templates.json",
          "templates/lang/language_de.ini", "templates/lang/language_en.ini",
          "webfrontend/htmlauth/index.cgi", "webfrontend/htmlauth/htaccess"]

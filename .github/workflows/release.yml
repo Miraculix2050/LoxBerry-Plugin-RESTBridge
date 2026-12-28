@@ -22,6 +22,7 @@ jobs:
           source "$RUNNER_TEMP/venv/bin/activate"
           python -m pip install paho-mqtt==2.1.0
           PYTHONPATH=bin python -m unittest discover -s tests
+          bash tests/test_upgrade.sh
           node --test tests/test_paths.cjs
       - name: Build and verify installer
         run: |

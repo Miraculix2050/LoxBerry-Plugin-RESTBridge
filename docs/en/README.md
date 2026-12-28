@@ -62,6 +62,6 @@ Use HTTPS where possible and a read-only account. Enter credentials in the dedic
 
 ## Upgrading from an earlier version
 
-Back up the configuration before upgrading. For a single source from version 0.1.0, REST Bridge writes the new format on the first save or deletion. Restore the backup if you return to 0.1.0.
+Back up the configuration before upgrading. Skip version 0.9.2 because its installer deletes the settings. Upgrades to 0.9.3 or later preserve saved settings. For a single source from version 0.1.0, REST Bridge writes the new format on the first save or deletion. Restore the backup if you return to 0.1.0.
 
 If your sources use different brokers, check that all subscribers can access their topics on the shared broker before confirming the switch. Existing destinations remain in use until you confirm.
