@@ -1,0 +1,510 @@
+<style>
+#restbridge *{box-sizing:border-box}
+#restbridge{margin:0 auto;padding:12px;max-width:980px;color:#12374b;font:14px/1.45 Arial,sans-serif}
+#restbridge header, #restbridge footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#restbridge h1, #restbridge h2, #restbridge p{margin:0}
+#restbridge h2{font-size:16px;grid-column:1/-1}
+#restbridge small, #restbridge p{color:#486473}
+#restbridge section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border-top:1px solid #d5e2e8}
+#restbridge .rb-wide, #restbridge section small{grid-column:1/-1}
+#restbridge input:not([type=checkbox]), #restbridge textarea{width:100%;display:block;border:1px solid #aebfc8;padding:8px;border-radius:6px;margin-top:5px;font:inherit}
+#restbridge textarea{font:14px/1.6 monospace;resize:vertical}
+#restbridge button{border:none;background:#d3e6ee;color:#15394b;font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;cursor:pointer}
+#restbridge button.primary{color:white;background:#006e62}
+#restbridge pre{padding:18px;background:#10364a;color:#c0f8eb;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;max-height:400px;overflow:auto}
+@media(max-width:620px){
+#restbridge section{grid-template-columns:1fr;padding:14px}
+#restbridge{padding:12px}}
+#restbridge select{font:inherit;padding:9px;border:1px solid #aebfc8;border-radius:7px;background:white;max-width:100%}
+#restbridge .rb-active{display:flex;align-items:center;gap:10px;background:#e2f6ef;padding:12px 16px}
+#restbridge .rb-active small{display:block;margin-top:4px;line-height:1.45}
+#restbridge [data-rb=paths] code{white-space:pre-wrap;overflow-wrap:anywhere}
+#restbridge [hidden],#restbridge :is(p,small):empty{display:none}
+#restbridge label,#restbridge input,#restbridge select,#restbridge button{font-size:14px}
+#restbridge small,#restbridge code,#restbridge pre{font-size:13px}
+#restbridge .rb-source{background:white;border:1px solid #cedae0;border-radius:8px;margin:12px 0;overflow:hidden}
+#restbridge summary{cursor:pointer;padding:9px 0}
+#restbridge .rb-source>summary{display:flex;align-items:center;gap:12px;padding:14px;background:#f6fafb;list-style:none}
+#restbridge .rb-source>summary::-webkit-details-marker{display:none}
+#restbridge .rb-source>summary:before{content:'›';font:bold 20px/1 Arial}
+#restbridge .rb-source[open]>summary:before{transform:rotate(90deg)}
+#restbridge summary strong{font-size:16px;flex:1;overflow-wrap:anywhere}
+#restbridge [data-rb=state]{color:#53636b;background:#e6ecef;border-radius:12px;padding:3px 10px}
+#restbridge [data-rb=state].rb-on{background:#dcf4e8;color:#146244}
+#restbridge footer{padding:16px}
+#restbridge [data-rb=remove]{background:white;color:#982e35}
+#restbridge [data-rb=checkResult]{margin-top:10px}
+#restbridge [data-rb=paths]{max-height:320px;overflow:auto}
+#restbridge [data-rb=paths]>div{display:grid;grid-template-columns:2fr 1fr auto;align-items:center;padding:6px 0;border-top:1px solid #dae4e8;gap:6px;overflow-wrap:anywhere}
+#restbridge button:disabled{background:#eee;color:#52666e;cursor:default}
+#restbridge section>*{min-width:0}
+#restbridge pre{margin:8px 0}
+@media(max-width:550px){#restbridge [data-rb=paths]>div{grid-template-columns:1fr auto}#restbridge code{grid-column:1/-1}}
+#restbridge .rb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#restbridge form{margin:0}
+#restbridge .rb-part{margin:14px;border:1px solid #bdced7;border-radius:8px;overflow:hidden}
+#restbridge .rb-part>summary{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#eaf2f7;color:#174965;list-style:none}
+#restbridge .rb-part>summary::-webkit-details-marker{display:none}
+#restbridge .rb-part>summary:after{content:"+";font:600 21px/1 Arial;margin-left:auto}
+#restbridge .rb-part[open]>summary:after{content:"−"}
+#restbridge .rb-part>summary:hover{filter:brightness(.96)}
+#restbridge .rb-part svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#restbridge .rb-part[data-rb=mappingPart]>summary{color:#175949;background:#e3f3ed}
+#restbridge [data-rb=results]{margin-top:12px;border:1px solid #b7cbd6;background:#f5f8fa;border-radius:7px;overflow:hidden}
+#restbridge [data-rb=rawDetails]{padding:0 12px;border-bottom:1px solid #d5e2e8}
+#restbridge .rb-options{padding:12px;display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+#restbridge .rb-options label{min-width:0;max-width:100%}
+#restbridge .rb-dropdown{display:block;position:relative;width:240px;max-width:100%;margin-top:5px}
+#restbridge .rb-dropdown select{appearance:none;-webkit-appearance:none;display:block;width:100%;height:39px;margin:0;padding:0 46px 0 11px;background:#fff;border:1px solid #7995a6;border-radius:5px;color:#12374b;cursor:pointer;text-overflow:ellipsis}
+#restbridge .rb-dropdown::before,#restbridge .rb-dropdown::after{content:"";position:absolute;pointer-events:none}
+#restbridge .rb-dropdown::before{right:1px;top:1px;bottom:1px;width:36px;border-left:1px solid #afc5d1;background:#e6eff5;border-radius:0 4px 4px 0}
+#restbridge .rb-dropdown::after{right:15px;top:13px;width:8px;height:8px;border:solid #174965;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#restbridge .rb-dropdown select:focus-visible{outline:2px solid #007b88;outline-offset:2px}
+#restbridge .rb-dropdown select:disabled{cursor:default}
+#restbridge .rb-dropdown:has(select:disabled){opacity:.65}
+#restbridge [data-rb=choice]{padding:0 12px 10px;display:block;overflow-wrap:anywhere}
+#restbridge .rb-caption{padding:8px 12px;background:#dfeaf1;font-weight:600;display:flex;justify-content:space-between}
+#restbridge [data-rb=paths]{background:white;scrollbar-gutter:stable;overscroll-behavior:contain}
+#restbridge [data-rb=paths]>div{padding:8px 12px}
+#restbridge [data-rb=paths]>div:nth-child(even){background:#f6fafc}
+#restbridge [data-rb=more]{margin:8px}
+@media(max-width:550px){#restbridge .rb-part{margin:8px}#restbridge .rb-options label{width:100%}}
+#restbridge .rb-service{display:flex;align-items:center;justify-content:center;gap:20px;margin:0 auto 20px}
+#restbridge .rb-service img{width:80px;height:80px}
+#restbridge .rb-controls{border-left:1px solid #c7d7de;padding-left:20px}
+#restbridge .rb-controls>strong{font-size:16px}
+#restbridge .rb-service .rb-actions{margin:8px 0}
+#restbridge .rb-service a{background:#e5edf1;padding:9px 14px;border-radius:8px;color:#15394b;font-weight:600;text-decoration:none}
+#restbridge .rb-service button{display:inline-flex;align-items:center;gap:7px;line-height:1.45}
+#restbridge .rb-service svg{width:16px;height:16px;fill:currentColor;flex:none}
+#restbridge #rb-power[data-command=stop]:enabled{background:#fce1df;color:#98251e}
+#restbridge #rb-power[data-command=start]:enabled{background:#d9f4e3;color:#12643a}
+#restbridge .rb-service :is(button:enabled,a):hover{filter:brightness(.94)}
+#restbridge .rb-service button:disabled{background:#eee;color:#52666e}
+#restbridge #rb-target{overflow-wrap:anywhere;color:#486473}
+#restbridge #rb-mqtt>summary{flex-wrap:wrap}
+#restbridge #rb-mqtt>summary strong{flex-basis:190px}
+@media(max-width:680px){#restbridge #rb-target{flex-basis:100%;padding-left:20px}}
+#restbridge #rb-health{font-weight:bold;color:#815415}
+#restbridge #rb-health[data-ok=true]{color:#006e52}
+#restbridge #rb-health:before{content:"";display:inline-block;background:currentColor;width:8px;height:8px;border-radius:50%;margin-right:6px}
+#restbridge #rb-pid{margin-left:14px;font-variant-numeric:tabular-nums}
+#restbridge #rb-service-error{color:#982e35;max-width:290px}
+@media(max-width:520px){#restbridge .rb-service{gap:9px}#restbridge .rb-service img{width:48px;height:48px}#restbridge .rb-controls{padding-left:9px}#restbridge .rb-service :is(button,a){padding:8px}}
+</style>
+<div id="restbridge">
+<div class="rb-service" role="group" aria-label="REST Bridge-Dienst">
+<img id="rb-icon" alt="REST Bridge">
+<div class="rb-controls">
+<strong>Dienst</strong>
+<div class="rb-actions">
+<button type="button" id="rb-restart" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8.5 8.5 0 1 0-.6 6M20 4v6h-6" style="fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"/></svg>Neustart</button>
+<button type="button" id="rb-power" disabled><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 1.5 14 8 3 14.5Z"/></svg><span>Starten</span></button>
+<a id="rb-log" target="_blank" rel="noopener" title="Dienstprotokoll in LoxBerry öffnen">Log ↗</a>
+</div>
+<p role="status"><span id="rb-health">Wird geprüft …</span><span id="rb-pid">PID: –</span></p>
+<p id="rb-service-error" role="alert"></p>
+</div></div>
+<details class="rb-source" id="rb-mqtt"><summary><strong>MQTT · alle Datenquellen</strong><span id="rb-target"></span></summary>
+<form autocomplete="off"><section>
+<label class="rb-wide"><input type="checkbox" name="local"> Lokalen LoxBerry-Broker automatisch verwenden</label>
+<label>Host<input name="host" required></label><label>Port<input type="number" min="1" max="65535" name="port" required></label>
+<label>Benutzer<input name="mqttuser"></label><label>Passwort<input type="password" name="mqttpass" autocomplete="new-password"></label>
+<label><input type="checkbox" name="clear_mqttpass"> MQTT-Passwort löschen</label>
+<label><input type="checkbox" name="tls"> TLS mit Zertifikatsprüfung</label>
+<label class="rb-wide">Basis-Topic<input name="base" placeholder="Optional"></label>
+<div class="rb-wide"><strong>Dienstüberwachung</strong>
+<p><code id="rb-online"></code> · 1 online, 0 offline (Last Will)</p>
+<p><code id="rb-heartbeat"></code> · alle 30 Sekunden, Loxone-Zeit. Für Unix-Zeit <code>_unix</code> anhängen.</p>
+<small>In Loxone bei 90 Sekunden ohne Heartbeat einen Ausfall melden.</small></div>
+<small>Leere Passwortfelder behalten gespeicherte Passwörter bei. Beim Wechsel des Ziels Passwörter neu eingeben oder löschen.</small>
+</section>
+<footer><p role="status"></p><button class="primary">MQTT speichern</button></footer></form></details>
+<header><strong>Datenquellen</strong><div class="rb-actions"><select aria-label="Neue Quelle aus Vorlage" id="rb-templates"><option value="">+ Aus Vorlage …</option></select><button type="button" id="rb-add">+ Datenquelle</button></div></header>
+<div id="rb-sources"></div>
+<template id="rb-panel">
+<details class="rb-source">
+<summary><strong data-rb="title"></strong><span data-rb="interval"></span><span data-rb="state"></span></summary>
+<form data-rb="settings" autocomplete="off">
+<label class="rb-active"><input type="checkbox" name="enabled"><span>Datenquelle aktivieren<small>REST-Abfrage und MQTT-Versand im eingestellten Intervall</small></span></label>
+<details class="rb-part" data-rb="restPart" open>
+<summary><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><strong>REST-Datenquelle</strong></summary>
+<section>
+<label class="rb-wide">Name<input required name="name" maxlength="80"></label>
+
+<small class="rb-wide" data-rb="hint"></small>
+<label class="rb-wide">GET-Adresse<input name="url" type="url" required placeholder="https://…"></label>
+<label>Basic Auth · Benutzer<input name="user"></label><label>Passwort<input type="password" name="password" autocomplete="new-password"></label>
+<label><input type="checkbox" name="clear_password"> REST-Passwort löschen</label>
+<label>Intervall in Sekunden<input type="number" min="5" max="86400" name="interval" required></label>
+<div class="rb-wide"><button data-rb="check" type="button">Konfiguration prüfen</button>
+<p data-rb="checkResult" role="status"></p>
+<div data-rb="results" hidden>
+<details data-rb="rawDetails"><summary>JSON-Antwort anzeigen</summary><pre data-rb="raw"></pre></details>
+<div class="rb-options">
+<label>JSONPath-Adressierung<span class="rb-dropdown"><select data-rb="mode">
+<option value="auto">Automatisch</option><option value="index">Array-Index</option><option value="key">Eindeutiger Schlüssel</option>
+</select></span></label>
+<label data-rb="keyLabel" hidden>Schlüssel<span class="rb-dropdown"><select data-rb="key"></select></span></label>
+</div>
+<small data-rb="choice" role="status"></small>
+<div class="rb-caption"><span>Verfügbare Messwerte</span><span data-rb="count"></span></div>
+<div data-rb="paths" tabindex="0" role="region" aria-label="JSONPaths und Messwerte"></div><button hidden type="button" data-rb="more">Weitere Werte</button>
+</div></div></section></details>
+<details class="rb-part" data-rb="mappingPart" open>
+<summary><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4m-4 6v6h4"/></svg><strong>MQTT-Mapping</strong></summary>
+<section>
+<label class="rb-wide">Untertopic der Quelle<input name="subtopic" required placeholder="z. B. fems"></label>
+<small data-rb="topic"></small>
+<small data-rb="monitor"></small>
+<label class="rb-wide">Messwert-Topic = JSONPath<textarea name="mapping" rows="8" placeholder="temperatur = $.sensor.temperature"></textarea></label>
+<small>Eine Zuordnung pro Zeile. Jeder JSONPath muss genau einen Einzelwert liefern. Beispiel: <code>temperatur = $.sensoren[0].temperatur</code></small>
+<div class="rb-wide"><button type="button" data-rb="preview">Vorschau abrufen</button></div>
+<pre class="rb-wide" data-rb="response" hidden></pre></section></details>
+<footer><button type="button" data-rb="remove"></button><p data-rb="status" role="status"></p><button class="primary">Speichern</button></footer></form></details>
+</template></div>
+<script>
+(()=>{
+const model=__CONFIG__;
+const root=document.getElementById('restbridge');
+const serviceUI=id=>root.querySelector('#rb-'+id);
+const folder=encodeURIComponent(model.folder);
+serviceUI('icon').src='/system/images/icons/'+folder+'/icon.svg';
+serviceUI('log').href='/admin/system/tools/logfile.cgi?logfile=plugins/'+folder+'/service.log&header=html&format=template';
+const power=serviceUI('power'),restart=serviceUI('restart'),health=serviceUI('health');
+let pending=false,refreshTimer;
+async function updateService(command='status'){
+ if(pending)return;
+ pending=true;
+ clearTimeout(refreshTimer);
+ let delay=15000;
+ if(command!=='status'){
+  power.disabled=restart.disabled=true;
+  health.dataset.ok=false;
+  health.textContent='Bitte warten …';
+ }
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),22000);
+ try{
+  const response=await fetch(location.pathname,{method:'POST',signal:controller.signal,
+   headers:{'X-RestBridge':'1','Content-Type':'application/json'},
+   body:JSON.stringify({action:'service',command})});
+  const {result,error}=await response.json();
+  if(error)throw new Error(error);
+  const {state,sub,pid}=result;
+  const running=state==='active'&&sub==='running'&&pid>0;
+  const stopped=state==='inactive'||state==='failed';
+  health.textContent=running?'OK':({inactive:'Gestoppt',failed:'Fehler',activating:'Startet …',deactivating:'Stoppt …'})[state]||state;
+  health.dataset.ok=running;
+  serviceUI('pid').textContent='PID: '+(pid||'–');
+  power.dataset.command=stopped?'start':'stop';
+  power.querySelector('span').textContent=stopped?'Starten':'Stoppen';
+  power.querySelector('path').setAttribute('d',stopped?'M3 1.5 14 8 3 14.5Z':'M2 2H14V14H2Z');
+  power.disabled=!stopped&&!running;
+  restart.disabled=!running;
+  if(!stopped&&!running)delay=2000;
+  serviceUI('service-error').textContent='';
+ }catch(err){
+  health.dataset.ok=false;health.textContent='Unbekannt';
+  serviceUI('pid').textContent='PID: –';
+  power.disabled=restart.disabled=true;
+  serviceUI('service-error').textContent=err.message;
+  delay=5000;
+ }finally{
+  clearTimeout(timeout);pending=false;
+  if(!document.hidden)refreshTimer=setTimeout(()=>updateService(),delay);
+ }
+}
+restart.onclick=()=>updateService('restart');
+power.onclick=()=>updateService(power.dataset.command);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)clearTimeout(refreshTimer);else updateService();
+});
+updateService();
+const list=root.querySelector('#rb-sources');
+const menu=root.querySelector('#rb-templates');
+const storageKey=id=>'restbridge:'+location.pathname.replace(/index\.cgi$/,'')+':open:'+id;
+function remember(id,open){
+ if(!id)return;
+ try{
+  if(open)sessionStorage.setItem(storageKey(id),'1');
+  else sessionStorage.removeItem(storageKey(id));
+ }catch{}
+}
+const globalPanel=root.querySelector('#rb-mqtt');
+const mqttForm=globalPanel.querySelector('form'), mf=mqttForm.elements;
+const mqttStatus=mqttForm.querySelector('p');
+function showBroker(){
+ const c=model.mqtt;
+ root.querySelector('#rb-online').textContent=(c.base||model.folder)+'/status';
+ root.querySelector('#rb-heartbeat').textContent=(c.base||model.folder)+'/heartbeat';
+ mqttForm.reset();
+ for(const [k,v] of Object.entries(c)){
+  const el=mf.namedItem(k);
+  if(el)el[typeof v==='boolean'?'checked':'value']=v;
+ }
+ root.querySelector('#rb-target').textContent=model.mixed?'Mehrere bisherige Broker':
+  'Broker: '+(c.local?'LoxBerry (lokal)':c.host+':'+c.port)+' · Basis-Topic: '+(c.base||'–');
+ toggleBroker();
+}
+function toggleBroker(){
+ for(const k of ['host','port','mqttuser','mqttpass','tls'])mf[k].disabled=mf.local.checked;
+ mf.clear_mqttpass.disabled=mf.local.checked||!model.mqtt.has_mqttpass;
+ mf.mqttpass.placeholder=model.mqtt.has_mqttpass&&!mf.clear_mqttpass.checked?'********':'';
+}
+mf.local.onchange=mf.clear_mqttpass.onchange=toggleBroker;
+showBroker();
+try{globalPanel.open=sessionStorage.getItem(storageKey('mqtt'))==='1'}catch{}
+globalPanel.ontoggle=()=>remember('mqtt',globalPanel.open);
+mqttForm.onsubmit=async e=>{
+ e.preventDefault();
+ if(model.mixed&&!confirm('Alle bisherigen Broker durch diese gemeinsamen Einstellungen ersetzen?'))return;
+ const body={action:'mqtt',unify:model.mixed};
+ for(const el of mf)if(el.name)body[el.name]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
+ mqttForm.inert=true;
+ try{
+  const r=await fetch(location.pathname,{method:'POST',headers:{'X-RestBridge':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const {result,error}=await r.json();
+  if(error){mqttStatus.textContent=error;return}
+  model.mqtt=result;model.mixed=false;showBroker();
+  for(const form of list.querySelectorAll('form'))form.dispatchEvent(new Event('basechange'));
+  mqttStatus.textContent='MQTT für alle Quellen gespeichert.';
+ }catch{mqttStatus.textContent='Speichern fehlgeschlagen.'}
+ finally{mqttForm.inert=false}
+};
+function uniqueKeys(array){
+ if(!array.length||!array.every(v=>v && typeof v==='object'&&!Array.isArray(v)))return [];
+ return Object.keys(array[0]).filter(key=>{
+  const seen=new Set();
+  for(const item of array){
+   const value=item[key];
+   if(!Object.hasOwn(item,key)||seen.has(value))return false;
+   if(!(typeof value==='string'||typeof value==='boolean'||Number.isSafeInteger(value)||
+       (Number.isFinite(value)&&!Number.isInteger(value))))return false;
+   seen.add(value);
+  }
+  return true;
+ });
+}
+function identify(data){
+ const arrays=new Map(), keys=new Set();
+ function visit(value){
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)&&value.length){
+   const candidates=uniqueKeys(value);
+   const preferred=['id','address','key','name','uuid','serialnumber','sensorid','channel']
+    .map(name=>candidates.find(k=>k.toLowerCase().replace(/[-_]/g,'')===name))
+    .find(k=>k && value.every(row=>Number.isSafeInteger(row[k])||
+      (typeof row[k]==='string'&&row[k].trim())));
+   arrays.set(value,{candidates,preferred});
+   if(preferred)keys.add(preferred);
+   candidates.forEach(k=>keys.add(k));
+  }
+  Object.values(value).forEach(visit);
+ }
+ visit(data);
+ return {arrays,keys};
+}
+function paths(data,arrays,mode,key){
+ const used=new Set();
+ let indexed=0;
+ const rows=[];
+ const member=key=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)?'.'+key:'['+JSON.stringify(key)+']';
+ function walk(value,path,topic,unit=''){
+  if(value===null)return;
+  if(typeof value!=='object'){
+   rows.push([path,value,unit,topic]);
+   return;
+  }
+  if(Array.isArray(value)){
+   if(!value.length)return;
+   const {preferred,candidates}=arrays.get(value);
+   const id=mode==='auto'?preferred:mode==='key'&&candidates.includes(key)?key:undefined;
+   const filter=id!==undefined;
+   if(filter)used.add(id);else indexed++;
+   value.forEach((v,i)=>{
+    const selector=filter?'[?@'+member(id)+' == '+JSON.stringify(v[id])+']':'['+i+']';
+    walk(v,path+selector,[topic,filter?v[id]:i].filter(x=>x!=='').join('/'));
+   });
+   return;
+  }
+  for(const [key,child] of Object.entries(value)){
+   walk(child,path+member(key),topic?topic+'/'+key:key,
+        key==='value'&&typeof value.unit==='string'?value.unit:'');
+  }
+ }
+ walk(data,'$','');
+ return {rows,used,indexed};
+}
+function source(current='',preset={}){
+ const panel=root.querySelector('#rb-panel').content.firstElementChild.cloneNode(true);
+ const $=key=>panel.querySelector('[data-rb="'+key+'"]');
+ const form=panel.querySelector('form'),fields=form.elements;
+ let busy=false;
+ let suggest=!current&&!preset.subtopic;
+ function topic(){
+  if(suggest)fields.subtopic.value=fields.namedItem('name').value.trim().toLowerCase()
+   .normalize('NFKD').replace(/\p{M}/gu,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const first=fields.mapping.value.split('\n').find(line=>line.includes('='));
+  $('topic').textContent='Beispiel: '+[model.mqtt.base,fields.subtopic.value||'<Quelle>',first?.split('=')[0].trim()||'<Messwert>'].filter(Boolean).join('/');
+  $('monitor').textContent='Automatisch unter '+[model.mqtt.base,fields.subtopic.value||'<Quelle>'].filter(Boolean).join('/')+
+   '/ · status (1/0), last_success (Loxone), last_success_unix (Unix), response_time (ms)';
+ }
+ form.addEventListener('basechange',topic);
+ function passwords(){
+  const stored=model.sources[current]?.has_password;
+  fields.password.placeholder=stored&&!fields.clear_password.checked?'********':'';
+  fields.password.title=fields.password.placeholder?'Passwort gespeichert':'';
+  fields.clear_password.disabled=!stored;
+ }
+ function populate(c){
+  const mode=$('mode').value,key=$('key').value;
+  form.reset();
+  $('mode').value=mode;$('key').value=key;
+  for(const [k,v] of Object.entries(c)){
+   const el=fields.namedItem(k);
+   if(el)el[typeof v==='boolean'?'checked':'value']=v;
+  }
+  topic();passwords();
+  $('title').textContent=c.name||'Neue Datenquelle';
+  $('state').textContent=current?(c.enabled?'Aktiv':'Pausiert'):'Entwurf';
+  $('state').classList.toggle('rb-on',!!current&&c.enabled);
+  $('interval').textContent=c.interval+' s';
+  $('remove').textContent=current?'Quelle löschen':'Verwerfen';
+  $('hint').textContent=c.hint||'';
+ }
+ populate({...model.defaults,...model.sources[current],...preset});
+ list.append(panel);
+ if(!current)panel.open=true;
+ else try{panel.open=sessionStorage.getItem(storageKey(current))==='1'}catch{}
+ panel.ontoggle=()=>{if(panel.isConnected)remember(current,panel.open)};
+ if(!current){panel.scrollIntoView({block:'start'});fields.namedItem('name').focus({preventScroll:true})}
+ function saveParts(){
+  if(!current)return;
+  for(const part of ['restPart','mappingPart'])remember(current+':closed:'+part,!$(part).open);
+ }
+ for(const part of ['restPart','mappingPart']){
+  try{if(current)$(part).open=sessionStorage.getItem(storageKey(current+':closed:'+part))!=='1'}catch{}
+  $(part).ontoggle=saveParts;
+ }
+ form.addEventListener('invalid',e=>{const part=e.target.closest('.rb-part');if(part)part.open=true},true);
+ function showCheck(result){
+  $('checkResult').textContent=result.message;
+  $('raw').textContent=JSON.stringify(result.data,null,2);
+  $('results').hidden=false;
+  const {arrays,keys}=identify(result.data);
+  const mode=$('mode'),key=$('key'),last=key.value;
+  key.replaceChildren();
+  for(const k of keys)key.add(new Option(k||'""',k));
+  if(keys.has(last))key.value=last;
+  mode.disabled=!arrays.size;
+  mode.querySelector('[value=key]').disabled=!keys.size;
+  if(!arrays.size||(!keys.size&&mode.value==='key'))mode.value='auto';
+  const refresh=()=>{
+   $('keyLabel').hidden=mode.value!=='key';
+   const {rows,used,indexed}=paths(result.data,arrays,mode.value,key.value);
+   const info=[];
+   if(used.size)info.push('Filter über '+[...used].map(k=>k||'""').join(', '));
+   if(indexed)info.push('Array-Index für '+indexed+(indexed===1?' Liste':' Listen')+
+    (mode.value==='index'?'':' ohne passenden Schlüssel'));
+   if(!arrays.size)info.push('Direkte JSON-Pfade ohne Listen');
+   $('choice').textContent=info.join(' · ')+'. Bereits übernommene Pfade bleiben erhalten.';
+   renderRows(rows);
+  };
+  mode.onchange=key.onchange=refresh;
+  refresh();
+ }
+ function renderRows(rows){
+  $('count').textContent=rows.length;
+  rows.sort((a,b)=>Number(b[0].endsWith('.value'))-Number(a[0].endsWith('.value')));
+  const target=$('paths');target.replaceChildren();target.scrollTop=0;
+  $('rawDetails').open=rows.length===0;
+  let index=0;
+  function more(){
+   const end=Math.min(rows.length,index+50);
+   while(index<end){
+    const [path,value,unit,suggestion]=rows[index++];
+    const row=document.createElement('div'), label=document.createElement('code');
+    label.textContent=path;
+    const val=document.createElement('span');
+    val.textContent=String(value)+' '+unit;
+    const add=document.createElement('button');
+    add.type='button';add.textContent='+ Übernehmen';
+    add.onclick=()=>{
+     const map=fields.mapping;
+     const used=map.value.split('\n').map(l=>l.split('=')[0].trim());
+     const base=suggestion.replace(/[^\p{L}\p{N}_/-]+/gu,'_').replace(/\/+/g,'/').replace(/^\/|\/$/g,'')||'wert';
+     let name=base,n=2;
+     while(used.includes(name))name=base+'_'+n++;
+     map.value=(map.value.trim()?map.value.trimEnd()+'\n':'')+name+' = '+path;
+     map.dispatchEvent(new Event('input',{bubbles:true}));
+     $('mappingPart').open=true;
+     map.scrollTop=map.scrollHeight;
+    };
+    add.dataset.path=path;
+    row.append(label,val,add);target.append(row);
+   }
+   $('more').hidden=index>=rows.length;
+   syncPaths();
+  }
+  $('more').onclick=more;more();
+ }
+ function syncPaths(){
+  const used=fields.mapping.value.split('\n').map(l=>l.slice(l.indexOf('=')+1).trim());
+  for(const btn of $('paths').querySelectorAll('button')){
+   btn.disabled=used.includes(btn.dataset.path);
+   btn.textContent=btn.disabled?'Übernommen':'+ Übernehmen';
+  }
+ }
+ form.oninput=e=>{
+  $('response').hidden=true;$('status').textContent='';
+  if(['url','user','password','clear_password'].includes(e.target.name)){
+   $('results').hidden=true;$('checkResult').textContent='';
+  }
+  if(e.target===fields.subtopic)suggest=false;
+  topic();
+  if(e.target===fields.mapping)syncPaths();
+  passwords();
+ };
+
+
+async function submitAction(action){
+ if(busy)return;
+ const box=$(action==='preview'?'response':action==='check'?'checkResult':'status');
+ box.hidden=false;box.textContent='Bitte warten …';
+ const body={action,id:current};
+ for(const k of Object.keys(model.defaults).concat(["password","clear_password"])){
+  if(k.startsWith("has_"))continue;
+  const el=fields.namedItem(k);body[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
+ }
+ if(action==='check')$('results').hidden=true;
+ busy=true;form.inert=true;
+ try{
+  const r=await fetch(location.pathname,{method:'POST',headers:{'X-RestBridge':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const {result,error}=await r.json();
+  if(error)box.textContent=error;
+  else if(action==='save'||action==='delete'){
+   if(action==='delete'){
+    remember(current,false);for(const part of ['restPart','mappingPart'])remember(current+':closed:'+part,false);panel.remove();return;
+   }
+   current=result.id;suggest=false;
+   model.sources[current]=result.sources[current];
+   populate(model.sources[current]);remember(current,panel.open);saveParts();
+   box.textContent='Gespeichert.';
+  }else if(action==='check')showCheck(result);
+  else box.textContent=action==='preview'?JSON.stringify(result,null,2):result;
+ }catch{box.textContent='Antwort des Plugins konnte nicht gelesen werden.'}
+ finally{busy=false;form.inert=false}
+}
+$('remove').onclick=()=>{if(!current){panel.remove();return}if(confirm(model.sources[current].name+' wirklich löschen?'))submitAction('delete')};
+$('preview').onclick=()=>submitAction('preview');
+$('check').onclick=()=>submitAction('check');
+form.onsubmit=e=>{e.preventDefault();submitAction('save')};
+
+}
+for(const [id] of Object.entries(model.sources))source(id);
+root.querySelector('#rb-add').onclick=()=>source();
+model.templates.forEach((t,i)=>menu.add(new Option(t.name,String(i))));
+menu.onchange=()=>{if(menu.value!=='')source('',model.templates[menu.value]);menu.value=''};
+})();
+</script>
