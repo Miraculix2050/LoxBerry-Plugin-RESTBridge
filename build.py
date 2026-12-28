@@ -2,7 +2,7 @@ from pathlib import Path
 import zipfile
 
 root = Path(__file__).resolve().parent
-target = root / "dist" / "LoxBerry-Plugin-RESTBridge-0.9.0.zip"
+target = root / "dist" / "LoxBerry-Plugin-RESTBridge-0.9.1.zip"
 target.parent.mkdir(exist_ok=True)
 files = ["bin/vendor/python_jsonpath-2.4.1-py3-none-any.whl", "plugin.cfg", "postroot.sh", "uninstall/uninstall.sh", "icons/icon.svg",
          "dpkg/apt", "bin/bridge.py", "bin/ui.html", "bin/templates.json", "config/README.txt",

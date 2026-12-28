@@ -7,6 +7,7 @@ from functools import lru_cache
 from itertools import islice
 import uuid
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -118,7 +119,12 @@ def valid_topic(s):
 
 
 def validate_url(c):
-    url = parse.urlsplit(c["url"])
+    try:
+        url = parse.urlsplit(c["url"])
+        if url.port == 0:
+            raise ValueError
+    except ValueError:
+        raise ValueError(tr("URL_INVALID")) from None
     if url.scheme not in ("http", "https") or not url.hostname or url.username is not None:
         raise ValueError(tr("URL_INVALID"))
 
@@ -164,6 +170,13 @@ class NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
+def finite_number(token):
+    number = float(token)
+    if not math.isfinite(number):
+        raise ValueError(tr("INVALID_JSON"))
+    return number
+
+
 def read(c):
     req = request.Request(c["url"], headers={"Accept": "application/json"})
     if c["user"]:
@@ -177,7 +190,7 @@ def read(c):
         raise ValueError("HTTP " + str(e.code)) from e
     if len(data) > 1048576:
         raise ValueError(tr("TOO_BIG"))
-    return json.loads(data)
+    return json.loads(data, parse_float=finite_number, parse_constant=finite_number)
 
 
 def legacy_path(data, path):
@@ -362,7 +375,7 @@ def finish_job(job):
                 return json.load(output)
             except ValueError:
                 pass
-        return dict(error="Abfrageprozess beendet")
+        return dict(error=tr("WORKER_FAILED"))
 
 
 def connections(mqtt, sources):
@@ -375,6 +388,13 @@ def connections(mqtt, sources):
     if not groups:
         groups[tuple(sorted(mqtt.items()))] = {}
     return groups
+
+
+def discard_job(ident, jobs, due, pending):
+    if ident in jobs:
+        finish_job(jobs.pop(ident))
+    due.pop(ident, None)
+    pending.pop(ident, None)
 
 
 def run():
@@ -397,11 +417,9 @@ def run():
             for group in list(links):
                 if group not in groups:
                     links.pop(group).close(c["prefix"] for c in previous[group].values())
-            for key, job in list(jobs.items()):
+            for key in set(jobs) | set(due) | set(pending):
                 if groups.get(key[0], {}).get(key[1]) != previous.get(key[0], {}).get(key[1]):
-                    finish_job(job)
-                    del jobs[key]
-                    due.pop(key, None)
+                    discard_job(key, jobs, due, pending)
             for group, sources in groups.items():
                 old = previous.get(group, {})
                 try:
@@ -411,8 +429,7 @@ def run():
                     if not link.connected.is_set():
                         for key in sources:
                             ident = (group, key)
-                            if ident in jobs:
-                                finish_job(jobs.pop(ident))
+                            discard_job(ident, jobs, due, pending)
                         continue
                     fresh = link.ready.is_set()
                     if fresh:
@@ -424,8 +441,8 @@ def run():
                     for key, c in sources.items():
                         ident = (group, key)
                         if fresh or c != old.get(key):
+                            discard_job(ident, jobs, due, pending)
                             link.put(c["prefix"], "status", 0)
-                            due.pop(ident, None)
                     if fresh:
                         link.put(link.base, "status", 1)
                     if fresh or now >= link.next_beat:
@@ -501,7 +518,24 @@ def api(payload):
         return handle(payload, *config())
 
 
+def check_topics(mqtt, sources):
+    base = mqtt["base"] or ROOT.name
+    used = {base + "/" + key for key in ("status", "heartbeat", "heartbeat_unix")}
+    for source in sources.values():
+        prefix = runtime(mqtt, source)["prefix"]
+        for key in RESERVED | rules(source["mapping"]).keys():
+            topic = prefix + "/" + key
+            if topic in used or len(topic.encode()) > 65535:
+                raise ValueError(tr("TOPIC_CONFLICT", topic=topic))
+            used.add(topic)
+
+
 def handle(payload, mqtt, sources):
+    # JSON booleans must not be interpreted as integers or vice versa.
+    fields = dict(DEFAULT, base="", subtopic="", clear_password=False,
+                  clear_mqttpass=False, unify=False, id="")
+    if any(type(payload[k]) is not type(v) for k, v in fields.items() if k in payload):
+        raise ValueError(tr("REJECTED"))
     mixed = any("_legacy" in c for c in sources.values())
     if payload["action"] == "mqtt":
         if mixed and not payload.get("unify"):
@@ -516,6 +550,7 @@ def handle(payload, mqtt, sources):
             raise ValueError(tr("BAD_BASE"))
         if not updated["host"].strip() or not 1 <= updated["port"] <= 65535:
             raise ValueError(tr("HOST_PORT"))
+        check_topics(updated, sources)
         broker(updated)
         for c in sources.values():
             c.pop("_legacy", None)
@@ -556,7 +591,8 @@ def handle(payload, mqtt, sources):
     for other, item in sources.items():
         if other != key and item["subtopic"] == c["subtopic"]:
             raise ValueError(tr("DUPLICATE"))
-    sources[key] = c
+    sources = {**sources, key: c}
+    check_topics(mqtt, sources)
     save({"mqtt": mqtt, "sources": sources})
     return {"sources": public(sources), "id": key}
 
