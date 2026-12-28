@@ -14,3 +14,7 @@ flock -x 9
 mkdir -m 700 -- "$6/config"
 install -m 600 -- "$source_dir/settings.json" "$6/config/settings.json"
 cmp -- "$source_dir/settings.json" "$6/config/settings.json"
+if [[ -f "$source_dir/retained.json" && ! -L "$source_dir/retained.json" ]]; then
+    install -m 600 -- "$source_dir/retained.json" "$6/config/retained.json"
+    cmp -- "$source_dir/retained.json" "$6/config/retained.json"
+fi

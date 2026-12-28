@@ -27,7 +27,7 @@ DEFAULT = dict(name="", url="", user="", password="", host="localhost", port=188
                mapping="", enabled=False, tls=False, local=True)
 MQTT = {k: DEFAULT[k] for k in ("local", "host", "port", "mqttuser", "mqttpass", "tls")}
 SOURCE = {k: v for k, v in DEFAULT.items() if k not in MQTT and k != "prefix"}
-SOURCE["subtopic"] = ""
+SOURCE.update(subtopic="", retain=True)
 
 
 def language():
@@ -56,6 +56,8 @@ def config():
         return dict(MQTT, base="restbridge"), {}
     raw = json.loads(FILE.read_bytes())
     if "mqtt" in raw:
+        for source in raw["sources"].values():
+            source.setdefault("retain", False)
         return raw["mqtt"], raw["sources"]
     if "sources" not in raw:
         name = "FENECON" if "charger0/" in raw["mapping"] else tr("DEFAULT_SOURCE")
@@ -63,7 +65,7 @@ def config():
     sources = {}
     brokers = []
     for key, old in raw["sources"].items():
-        c = {**DEFAULT, **old}
+        c = {**DEFAULT, "retain": False, **old}
         connection = {k: c[k] for k in MQTT}
         brokers.append(connection)
         sources[key] = {k: c.get(k, v) for k, v in SOURCE.items()}
@@ -109,9 +111,13 @@ def public_mqtt(mqtt):
 
 
 def save(c):
-    with tempfile.NamedTemporaryFile(dir=FILE.parent, delete=False) as f:
+    write_json(FILE, c)
+
+
+def write_json(path, c):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         f.write(json.dumps(c).encode())
-    os.replace(f.name, FILE)
+    os.replace(f.name, path)
 
 
 def valid_topic(s):
@@ -309,6 +315,60 @@ class Connection:
             self.client.loop_stop()
 
 
+class Retained:
+    """Track only measurement topics we have published, across restarts."""
+    def __init__(self, path):
+        self.path = path
+        self.entries = json.loads(path.read_bytes()) if path.exists() else {}
+
+    @staticmethod
+    def endpoint(mqtt):
+        # Base topic and credentials can change without changing the broker.
+        return "local" if mqtt["local"] else json.dumps([mqtt["host"].lower(), mqtt["port"]])
+
+    def commit(self, endpoint, topics):
+        updated = dict(self.entries)
+        if topics:
+            updated[endpoint] = topics
+        else:
+            updated.pop(endpoint, None)
+        if updated != self.entries:
+            write_json(self.path, updated)
+            self.entries = updated
+
+    def remember(self, endpoint, owner, c, result):
+        if not c.get("retain") or not result.get("values"):
+            return
+        topics = dict(self.entries.get(endpoint, {}))
+        for name in result["values"]:
+            topics[c["prefix"] + "/" + name] = owner
+        # Persist before publishing so even a crash cannot orphan the topics.
+        self.commit(endpoint, topics)
+
+    def reconcile(self, endpoint, link, sources):
+        known = dict(self.entries.get(endpoint, {}))
+        if not known:
+            return
+        # Pausing a source leaves its retained measurements intact.
+        wanted = {c["prefix"] + "/" + name: owner
+                  for owner, c in sources.items() if c.get("retain")
+                  for name in rules(c["mapping"])}
+        stale = [topic for topic, owner in known.items() if wanted.get(topic) != owner]
+        for offset in range(0, len(stale), 64):
+            batch = {topic: link.put(*topic.rsplit("/", 1), "", retain=True)
+                     for topic in stale[offset:offset + 64]}
+            try:
+                list(batch.values())[-1].wait_for_publish(timeout=3)
+                confirmed = [topic for topic, msg in batch.items() if msg.is_published()]
+            except RuntimeError as exc:
+                raise ConnectionError("MQTT cleanup") from exc
+            for topic in confirmed:
+                del known[topic]
+            self.commit(endpoint, dict(known))
+            if len(confirmed) != len(batch):
+                raise ConnectionError("MQTT cleanup")
+
+
 def send(link, c, result):
     prefix = c["prefix"]
     if "ms" in result:
@@ -316,7 +376,7 @@ def send(link, c, result):
     if "values" not in result:
         return link.put(prefix, "status", 0)
     for name, value in result["values"].items():
-        link.put(prefix, name, value, retain=False)
+        link.put(prefix, name, value, retain=c.get("retain", False))
     for key, value in stamps("last_success", result["time"]).items():
         link.put(prefix, key, value)
     return link.put(prefix, "status", 1)
@@ -409,6 +469,7 @@ def run():
     stopping = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stopping.set())
+    retained = Retained(ROOT / "retained.json")
     links, jobs, due, previous, pending = {}, {}, {}, {}, {}
     try:
         while not stopping.is_set():
@@ -435,6 +496,9 @@ def run():
                     if fresh:
                         link.ready.clear()
                         report(tr("MQTT_CONNECTED"))
+                    endpoint = retained.endpoint(dict(group))
+                    if fresh or sources != old:
+                        retained.reconcile(endpoint, link, sources)
                     for key, c in old.items():
                         if sources.get(key, {}).get("prefix") != c["prefix"]:
                             link.put(c["prefix"], "status", 0)
@@ -456,6 +520,7 @@ def run():
                             if proc.poll() is None and now - start < 25:
                                 continue
                             result = finish_job(jobs.pop(ident))
+                            retained.remember(endpoint, key, c, result)
                             msg = send(link, c, result)
                             if "error" in result:
                                 report(f'{c["name"]} {tr("FAILED")}: {result["error"]}', "ERROR")
@@ -532,7 +597,7 @@ def check_topics(mqtt, sources):
 
 def handle(payload, mqtt, sources):
     # JSON booleans must not be interpreted as integers or vice versa.
-    fields = dict(DEFAULT, base="", subtopic="", clear_password=False,
+    fields = dict(DEFAULT, retain=True, base="", subtopic="", clear_password=False,
                   clear_mqttpass=False, unify=False, id="")
     if any(type(payload[k]) is not type(v) for k, v in fields.items() if k in payload):
         raise ValueError(tr("REJECTED"))
@@ -567,6 +632,7 @@ def handle(payload, mqtt, sources):
         return {"sources": public(sources), "id": next(iter(sources), "")}
     old = sources.get(key, SOURCE)
     c = {k: payload.get(k, v) for k, v in SOURCE.items()}
+    c["retain"] = payload.get("retain", old["retain"])
     if not c["password"] and not payload.get("clear_password"):
         if old["password"] and any(c[k] != old[k] for k in ("url", "user")):
             raise ValueError(tr("TARGET_CHANGED"))

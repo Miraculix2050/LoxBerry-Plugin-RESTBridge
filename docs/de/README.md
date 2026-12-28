@@ -19,11 +19,22 @@ aussen_c = $.sensors[?@.id == "outdoor"].temp
 innen_c = $.sensors[?@.id == "indoor"].temp
 ```
 
-Die Vorschau sollte außen **7,5** und innen **21** ergeben. Abonniere `restbridge/wetter/#`, aktiviere die Quelle und speichere sie. Beim nächsten Abruf solltest du auf `restbridge/wetter/aussen_c` den Wert `7.5` sehen. Messwerte werden ohne Retain gesendet. Wer später abonniert, wartet bis zum nächsten Abruf.
+Die Vorschau sollte außen **7,5** und innen **21** ergeben. Abonniere `restbridge/wetter/#`, aktiviere die Quelle und speichere sie. Beim nächsten Abruf solltest du auf `restbridge/wetter/aussen_c` den Wert `7.5` sehen.
 
 **Warum ein Filter?** `$.sensors[0].temp` liefert immer den ersten Sensor. Die Automatik erkennt eindeutige Schlüssel nur anhand der aktuellen Antwort. Prüfe, ob die vorgeschlagene Kennung auch nach einem Neustart des Geräts gleich bleibt.
 
 Jede Zeile muss genau eine Zahl, einen Text oder einen Wahrheitswert liefern. Fehlt etwa der Innensensor, entfällt auch der Außenwert für diesen Durchlauf. Lege für gelegentlich fehlende Werte eine separate Quelle mit eigenem Untertopic an. Das verursacht eine zusätzliche REST-Abfrage.
+
+## Wann ist Retain sinnvoll?
+
+Im **MQTT-Mapping** gilt **Letzten Messwert pro Topic im Broker speichern (Retain)** für alle Messwerte einer Quelle. Bei neuen Quellen ist es eingeschaltet. Bestehende Quellen senden nach dem Update weiterhin ohne Retain, bis du es aktivierst.
+
+- **Zustände** wie Temperatur oder Ladezustand sind mit Retain beim Abonnieren sofort verfügbar, sobald die Quelle einmal erfolgreich gesendet hat. Prüfe in Loxone zusätzlich Status und Alter des Werts.
+- **Ereignisse** wie ein Klingelsignal sollten ohne Retain gesendet werden, damit ein Neustart kein altes Ereignis erneut auslöst. Verwende bei Bedarf eine zweite Quelle mit eigenem Untertopic.
+
+Beim Pausieren bleiben die letzten Werte erhalten, der Quellenstatus wird `0`. Wenn du Retain ausschaltest, Messwerte entfernst oder umbenennst, ein Untertopic oder das Basis-Topic änderst oder eine Quelle löschst, räumt REST Bridge die betroffenen alten Messwert-Topics auf. Aktive Abonnenten empfangen dabei eine leere MQTT-Nachricht. Diese bedeutet **gelöscht**, nicht den Messwert null. Status und Heartbeat behalten ihre eigenen Regeln.
+
+Bei einer Unterbrechung wird die Bereinigung nach dem Wiederverbinden nachgeholt. Verwende für jede Quelle eigene Topics. Vor einem Brokerwechsel schalte Retain am bisherigen Broker aus und prüfe mit einem neuen Abonnement, dass keine alten Messwerte mehr eintreffen.
 
 ## FENECON mit nur einem PV-Eingang
 

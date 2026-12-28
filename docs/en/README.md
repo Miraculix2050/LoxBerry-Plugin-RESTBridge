@@ -19,11 +19,22 @@ outdoor_c = $.sensors[?@.id == "outdoor"].temp
 indoor_c = $.sensors[?@.id == "indoor"].temp
 ```
 
-The preview should show **7.5** outdoors and **21** indoors. Subscribe to `restbridge/weather/#`, enable the source and save it. Expect `7.5` on `restbridge/weather/outdoor_c` at the next poll. Measurements are published without retain, so late subscribers must wait for the next poll.
+The preview should show **7.5** outdoors and **21** indoors. Subscribe to `restbridge/weather/#`, enable the source and save it. Expect `7.5` on `restbridge/weather/outdoor_c` at the next poll.
 
 **Why filter by ID?** `$.sensors[0].temp` always selects the first sensor. Automatic suggestions infer unique keys from the current response. Check whether the suggested ID remains stable after the device restarts.
 
 Each rule must return exactly one number, string or boolean. If the indoor sensor disappears, the outdoor value is also skipped for that poll. Put optional readings in a separate source with a different subtopic if they can disappear independently. This adds another REST request.
+
+## When should I use Retain?
+
+Under **MQTT mapping**, **Store the last reading for each topic on the broker (Retain)** applies to all readings from the source. It is on for new sources. Existing sources continue without Retain after upgrading until you enable it.
+
+- **State** such as temperature or battery level is available immediately to new subscribers after the first successful retained publication. Check status and age in Loxone before using it.
+- **Events** such as a doorbell press should have Retain off to avoid replaying an old event on restart. Use a second source with its own subtopic if necessary.
+
+Pausing a source preserves its readings and sets its status to `0`. Turning off Retain, removing or renaming a reading, changing the source subtopic or base topic, or deleting a source clears the affected retained readings. Subscribers receive an empty MQTT message for each deletion. Treat it as **deleted**, not a numeric zero. Status and heartbeat keep their own rules.
+
+Cleanup resumes after a disconnect when the service reconnects. Give each source its own topics. Before switching brokers, disable Retain on the old broker and verify with a fresh subscription that no stored readings arrive.
 
 ## FENECON with a single PV input
 
