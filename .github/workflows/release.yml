@@ -1,0 +1,37 @@
+name: Release REST Bridge
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test REST, MQTT and JSONPath
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install paho-mqtt==2.1.0
+          PYTHONPATH=bin python -m unittest discover -s tests
+          node --test tests/test_paths.cjs
+      - name: Build and verify installer
+        run: |
+          python3 build.py
+          unzip -l "dist/LoxBerry-Plugin-RESTBridge-${GITHUB_REF_NAME#v}.zip"
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="dist/LoxBerry-Plugin-RESTBridge-${GITHUB_REF_NAME#v}.zip"
+          gh release create "$GITHUB_REF_NAME" "$package" dist/release.cfg \
+            --verify-tag --title "REST Bridge ${GITHUB_REF_NAME#v}" \
+            --notes "Install the LoxBerry-Plugin-RESTBridge ZIP below. LoxBerry uses release.cfg for automatic updates. [Deutsch](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/de/README.md) · [English](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/en/README.md)"
