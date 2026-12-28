@@ -2,6 +2,7 @@ import base64
 import configparser
 from html import escape
 import signal
+import socket
 import threading
 from functools import lru_cache
 from itertools import islice
@@ -27,7 +28,7 @@ DEFAULT = dict(name="", url="", user="", password="", host="localhost", port=188
                mapping="", enabled=False, tls=False, local=True)
 MQTT = {k: DEFAULT[k] for k in ("local", "host", "port", "mqttuser", "mqttpass", "tls")}
 SOURCE = {k: v for k, v in DEFAULT.items() if k not in MQTT and k != "prefix"}
-SOURCE.update(subtopic="", retain=True)
+SOURCE.update(subtopic="", retain=True, timed=True, external=False)
 
 
 def language():
@@ -58,6 +59,8 @@ def config():
     if "mqtt" in raw:
         for source in raw["sources"].values():
             source.setdefault("retain", False)
+            source.setdefault("timed", True)
+            source.setdefault("external", False)
         return raw["mqtt"], raw["sources"]
     if "sources" not in raw:
         name = "FENECON" if "charger0/" in raw["mapping"] else tr("DEFAULT_SOURCE")
@@ -141,6 +144,8 @@ def validate(c):
         raise ValueError(tr("NAME_MISSING"))
     if not valid_topic(c["prefix"]) or not c["host"].strip():
         raise ValueError(tr("BROKER_TOPIC"))
+    if not c.get("timed", True) and not c.get("external"):
+        raise ValueError(tr("NEED_TRIGGER"))
     if not 5 <= c["interval"] <= 86400 or not 1 <= c["port"] <= 65535:
         raise ValueError(tr("INTERVAL_PORT"))
     if RESERVED.intersection(rules(c["mapping"])):
@@ -254,6 +259,76 @@ def stamps(name, now):
     return {name: int(now) - LOXONE_EPOCH, name + "_unix": int(now)}
 
 
+def trigger_topic(base, source):
+    return (base or ROOT.name) + "/trigger/" + source["subtopic"]
+
+
+class TriggerInbox:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.requests = set()
+        self.topics = {}
+
+    def on_message(self, client, userdata, msg):
+        if msg.retain or msg.payload != b"1":
+            return
+        with self.lock:
+            if msg.topic in self.topics:
+                self.requests.add(self.topics[msg.topic])
+
+    def take(self, key):
+        with self.lock:
+            if key not in self.requests:
+                return False
+            self.requests.remove(key)
+            return True
+
+    def sync(self, client, topics, fresh):
+        from paho.mqtt.subscribeoptions import SubscribeOptions
+        with self.lock:
+            old = self.topics
+            self.topics = topics
+            self.requests.clear()
+        for topic in old.keys() - topics.keys():
+            if not fresh and client.unsubscribe(topic)[0]:
+                raise ConnectionError("MQTT unsubscribe")
+        for topic in topics:
+            if fresh or topic not in old:
+                opts = SubscribeOptions(qos=1, noLocal=True, retainAsPublished=True, retainHandling=2)
+                if client.subscribe(topic, options=opts)[0]:
+                    raise ConnectionError("MQTT subscribe")
+
+
+def manual_socket():
+    path = ROOT / ".trigger.sock"
+    path.unlink(missing_ok=True)
+    inbox = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    inbox.bind(str(path))
+    path.chmod(0o600)
+    inbox.setblocking(False)
+    return inbox
+
+
+def requested_keys(inbox):
+    keys = set()
+    for _ in range(64):
+        try:
+            keys.add(inbox.recv(512).decode("utf8", "replace"))
+        except BlockingIOError:
+            break
+    return keys
+
+
+def request_now(key):
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
+            sender.settimeout(1)
+            sender.sendto(key.encode(), str(ROOT / ".trigger.sock"))
+    except OSError:
+        raise ValueError(tr("NOT_RUNNING")) from None
+    return tr("QUEUED")
+
+
 class Connection:
     """One MQTT network loop per broker, shared by all of its sources."""
     def __init__(self, mqtt):
@@ -263,8 +338,12 @@ class Connection:
         self.ready = threading.Event()
         self.connected = threading.Event()
         self.next_beat = 0
-        self.client = client.Client(client.CallbackAPIVersion.VERSION2) if hasattr(
-            client, "CallbackAPIVersion") else client.Client()
+        self.inbox = TriggerInbox()
+        options = {"protocol": client.MQTTv5} if mqtt.get("_external") else {}
+        if hasattr(client, "CallbackAPIVersion"):
+            options["callback_api_version"] = client.CallbackAPIVersion.VERSION2
+        self.client = client.Client(**options)
+        self.client.on_message = self.inbox.on_message
         if cfg["mqttuser"]:
             self.client.username_pw_set(cfg["mqttuser"], cfg["mqttpass"])
         if cfg["tls"]:
@@ -447,7 +526,8 @@ def connections(mqtt, sources):
         groups.setdefault(group, {})[key] = runtime(mqtt, source)
     if not groups:
         groups[tuple(sorted(mqtt.items()))] = {}
-    return groups
+    return {tuple(sorted((*group, ("_external", any(c["external"] and c["enabled"] for c in items.values()))))): items
+            for group, items in groups.items()}
 
 
 def discard_job(ident, jobs, due, pending):
@@ -455,6 +535,13 @@ def discard_job(ident, jobs, due, pending):
         finish_job(jobs.pop(ident))
     due.pop(ident, None)
     pending.pop(ident, None)
+
+
+def should_start(c, now, due, ident, requested):
+    if c["timed"] and now >= due.get(ident, 0):
+        due[ident] = now + c["interval"]
+        return True
+    return requested
 
 
 def run():
@@ -469,12 +556,14 @@ def run():
     stopping = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stopping.set())
+    manual = manual_socket()
     retained = Retained(ROOT / "retained.json")
     links, jobs, due, previous, pending = {}, {}, {}, {}, {}
     try:
         while not stopping.is_set():
             now = time.monotonic()
             groups = connections(*config())
+            commands = requested_keys(manual)
             for group in list(links):
                 if group not in groups:
                     links.pop(group).close(c["prefix"] for c in previous[group].values())
@@ -498,6 +587,10 @@ def run():
                         report(tr("MQTT_CONNECTED"))
                     endpoint = retained.endpoint(dict(group))
                     if fresh or sources != old:
+                        if dict(group)["_external"]:
+                            topics = {trigger_topic(link.base, c): key for key, c in sources.items()
+                                      if c["enabled"] and c["external"]}
+                            link.inbox.sync(link.client, topics, fresh)
                         retained.reconcile(endpoint, link, sources)
                     for key, c in old.items():
                         if sources.get(key, {}).get("prefix") != c["prefix"]:
@@ -515,6 +608,7 @@ def run():
                         ident = (group, key)
                         if not c["enabled"]:
                             continue
+                        requested = link.inbox.take(key) or key in commands
                         if ident in jobs:
                             proc, _, start = jobs[ident]
                             if proc.poll() is None and now - start < 25:
@@ -526,9 +620,8 @@ def run():
                                 report(f'{c["name"]} {tr("FAILED")}: {result["error"]}', "ERROR")
                             else:
                                 pending[ident] = (msg, c["name"], len(result["values"]))
-                        if now >= due.get(ident, 0):
+                        if should_start(c, now, due, ident, requested):
                             jobs[ident] = start_job(key)
-                            due[ident] = now + c["interval"]
                 except (ConnectionError, OSError, ValueError, subprocess.SubprocessError) as exc:
                     report("MQTT: " + type(exc).__name__, "ERROR")
                     if group in links:
@@ -542,6 +635,7 @@ def run():
             previous = groups
             stopping.wait(1)
     finally:
+        manual.close()
         for job in jobs.values():
             finish_job(job)
         for group, link in links.items():
@@ -587,6 +681,11 @@ def check_topics(mqtt, sources):
     base = mqtt["base"] or ROOT.name
     used = {base + "/" + key for key in ("status", "heartbeat", "heartbeat_unix")}
     for source in sources.values():
+        if source.get("external"):
+            topic = trigger_topic(base, source)
+            if topic in used or len(topic.encode()) > 65535:
+                raise ValueError(tr("TOPIC_CONFLICT", topic=topic))
+            used.add(topic)
         prefix = runtime(mqtt, source)["prefix"]
         for key in RESERVED | rules(source["mapping"]).keys():
             topic = prefix + "/" + key
@@ -597,7 +696,7 @@ def check_topics(mqtt, sources):
 
 def handle(payload, mqtt, sources):
     # JSON booleans must not be interpreted as integers or vice versa.
-    fields = dict(DEFAULT, retain=True, base="", subtopic="", clear_password=False,
+    fields = dict(DEFAULT, timed=True, external=False, retain=True, base="", subtopic="", clear_password=False,
                   clear_mqttpass=False, unify=False, id="")
     if any(type(payload[k]) is not type(v) for k, v in fields.items() if k in payload):
         raise ValueError(tr("REJECTED"))
@@ -626,13 +725,18 @@ def handle(payload, mqtt, sources):
     key = payload.get("id", "")
     if key and key not in sources:
         raise ValueError(tr("REMOVED"))
+    if payload["action"] == "now":
+        if not key or not sources[key]["enabled"]:
+            raise ValueError(tr("NOT_ACTIVE"))
+        return request_now(key)
     if payload["action"] == "delete" and key:
         del sources[key]
         save({"mqtt": mqtt, "sources": sources})
         return {"sources": public(sources), "id": next(iter(sources), "")}
     old = sources.get(key, SOURCE)
     c = {k: payload.get(k, v) for k, v in SOURCE.items()}
-    c["retain"] = payload.get("retain", old["retain"])
+    for flag in ("retain", "timed", "external"):
+        c[flag] = payload.get(flag, old[flag])
     if not c["password"] and not payload.get("clear_password"):
         if old["password"] and any(c[k] != old[k] for k in ("url", "user")):
             raise ValueError(tr("TARGET_CHANGED"))

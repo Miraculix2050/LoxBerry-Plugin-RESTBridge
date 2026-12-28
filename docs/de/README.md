@@ -25,6 +25,33 @@ Die Vorschau sollte außen **7,5** und innen **21** ergeben. Abonniere `restbrid
 
 Jede Zeile muss genau eine Zahl, einen Text oder einen Wahrheitswert liefern. Fehlt etwa der Innensensor, entfällt auch der Außenwert für diesen Durchlauf. Lege für gelegentlich fehlende Werte eine separate Quelle mit eigenem Untertopic an. Das verursacht eine zusätzliche REST-Abfrage.
 
+## FENECON-Fehler stündlich und bei Bedarf abfragen
+
+Verwende für die Fehlerabfrage eine eigene Quelle mit dem Untertopic `fems-fehler`. So kannst du die Leistung weiterhin häufiger abfragen. Prüfe mit **Konfiguration prüfen**, welche Fehlerkanäle deine Anlage liefert. Das Kopiersymbol rechts neben **JSON-Antwort anzeigen** kopiert die vollständige formatierte Antwort auch bei eingeklapptem Abschnitt. Prüfe den Inhalt auf vertrauliche Daten, bevor du ihn weitergibst.
+
+Aktiviere **Zeitgesteuerte Abfrage** mit **3600 Sekunden** und **Externer Trigger über MQTT**. Aktiviere die Quelle und speichere sie. Bei einer Abfrage um 10:00 Uhr und einem zusätzlichen Trigger um 10:23 Uhr bleibt die nächste planmäßige Abfrage bei 11:00 Uhr.
+
+- Für reine Abfragen auf Anforderung schalte die Zeitsteuerung aus. Auch nach einem Neustart wartet die Quelle dann auf einen Trigger.
+- Für den bisherigen Intervallbetrieb genügt die Zeitsteuerung. Mindestens ein Auslöser muss ausgewählt bleiben.
+- **Jetzt abfragen** verwendet die gespeicherte aktive Quelle und sendet die Messwerte über MQTT. Das funktioniert auch ohne externen Trigger. Die Vorschau sendet nichts.
+
+### Virtueller Ausgang in Loxone Config
+
+Dieses Beispiel nutzt das LoxBerry-MQTT-Gateway und denselben Broker wie REST Bridge. Ersetze die Beispiel-IP durch die **IP des LoxBerry** und prüfe den UDP-Eingangsport des Gateways.
+
+| Einstellung | Beispiel |
+| --- | --- |
+| Virtueller Ausgang – Adresse | `/dev/udp/192.168.1.10/11884` |
+| Virtueller Ausgang Befehl – Bezeichnung | FENECON-Fehler aktualisieren |
+| Befehl bei EIN | `publish restbridge/trigger/fems-fehler 1` |
+| Befehl bei AUS | leer lassen |
+
+Verbinde den Befehl mit einem kurzen Impuls. Beobachte `restbridge/fems-fehler/last_success` und `restbridge/fems-fehler/status`. Bei Erfolg steigt der Zeitstempel und der Status ist `1`. UDP selbst bestätigt die Zustellung nicht. [Loxone erklärt die Einrichtung eines virtuellen UDP-Ausgangs](https://www.loxone.com/dede/kb/kommunikation-mit-udp/).
+
+Das Kopiersymbol beim Auslöser kopiert nur das Topic. REST Bridge bildet es aus `<Basis-Topic>/trigger/<Untertopic>`. Bei leerer Basis verwendet es den Plugin-Ordnernamen. Der Anzeigename darf sich ändern. Nach einer Änderung des Basis- oder Untertopics musst du den Loxone-Befehl anpassen.
+
+Der externe Trigger benötigt einen MQTT-5-fähigen Broker und Leserechte für das Trigger-Topic. Sende genau `1` ohne Retain. Gespeicherte Nachrichten und andere Werte werden ignoriert. Mehrere gleichzeitig eintreffende Trigger werden zusammengefasst. Während einer laufenden Abfrage startet keine zweite. Bei inaktiver Quelle oder fehlender MQTT-Verbindung werden Befehle nicht nachgeholt.
+
 ## Wann ist Retain sinnvoll?
 
 Im **MQTT-Mapping** gilt **Letzten Messwert pro Topic im Broker speichern (Retain)** für alle Messwerte einer Quelle. Bei neuen Quellen ist es eingeschaltet. Bestehende Quellen senden nach dem Update weiterhin ohne Retain, bis du es aktivierst.

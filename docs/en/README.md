@@ -25,6 +25,33 @@ The preview should show **7.5** outdoors and **21** indoors. Subscribe to `restb
 
 Each rule must return exactly one number, string or boolean. If the indoor sensor disappears, the outdoor value is also skipped for that poll. Put optional readings in a separate source with a different subtopic if they can disappear independently. This adds another REST request.
 
+## Poll FENECON faults hourly and on demand
+
+Create a separate source with subtopic `fems-fehler` for faults so power readings can keep their shorter interval. Use **Check configuration** to identify the fault channels your system exposes. The copy icon on the right of the JSON response header copies the entire formatted response even when collapsed. Check for sensitive data before sharing it.
+
+Enable **Scheduled polling** at **3600 seconds** and **External MQTT trigger**. Enable and save the source. If a scheduled poll runs at 10:00 and an extra request arrives at 10:23, the next scheduled poll still runs at 11:00.
+
+- For on-demand polling only, disable scheduled polling. The source waits for a trigger even after a restart.
+- For the original interval mode, leave only scheduled polling enabled. At least one trigger must be selected.
+- **Poll now** uses the saved active source and publishes readings to MQTT even when external triggering is off. Preview does not publish.
+
+### Virtual output in Loxone Config
+
+This example uses the LoxBerry MQTT gateway and the same broker as REST Bridge. Substitute the **LoxBerry IP address** and verify the UDP input port configured on the gateway.
+
+| Setting | Example |
+| --- | --- |
+| Virtual output address | `/dev/udp/192.168.1.10/11884` |
+| Virtual output command name | Refresh FENECON faults |
+| Command for ON | `publish restbridge/trigger/fems-fehler 1` |
+| Command for OFF | Leave empty |
+
+Connect the command to a short pulse. Watch `restbridge/fems-fehler/last_success` and `restbridge/fems-fehler/status`. A successful request advances the timestamp and sets status to `1`. UDP itself does not acknowledge delivery.
+
+The copy icon copies the topic only. REST Bridge generates `<base topic>/trigger/<subtopic>`, using the plugin folder name when the base is empty. Renaming a source preserves its topic. Update the Loxone command if the base topic or subtopic changes.
+
+External triggering requires an MQTT 5 capable broker and permission to subscribe to the trigger topic. Send exactly `1` without Retain. Retained messages and other values are ignored. Simultaneous triggers are combined. Requests for the same source never run in parallel. Commands received while the source is disabled or MQTT is disconnected are not replayed.
+
 ## When should I use Retain?
 
 Under **MQTT mapping**, **Store the last reading for each topic on the broker (Retain)** applies to all readings from the source. It is on for new sources. Existing sources continue without Retain after upgrading until you enable it.
