@@ -1,0 +1,67 @@
+# REST Bridge for LoxBerry
+
+[Deutsch](../de/README.md) · [Project](../../README.md)
+
+You need LoxBerry 4, an MQTT broker and an HTTP(S) endpoint that returns JSON on GET. Install the plugin ZIP through the LoxBerry plugin manager. REST Bridge can use LoxBerry's credentials for the local broker. Save the MQTT settings once for all sources.
+
+## Keep two sensors apart when their order changes
+
+Suppose a weather station returns this response. The outdoor sensor might come second on the next request.
+
+```json
+{"sensors":[{"id":"outdoor","temp":7.5},{"id":"indoor","temp":21}]}
+```
+
+Use **Check configuration** to verify both IDs appear in your response. Set the base topic to `restbridge`, the source subtopic to `weather` and use these two mapping rules.
+
+```text
+outdoor_c = $.sensors[?@.id == "outdoor"].temp
+indoor_c = $.sensors[?@.id == "indoor"].temp
+```
+
+The preview should show **7.5** outdoors and **21** indoors. Subscribe to `restbridge/weather/#`, enable the source and save it. Expect `7.5` on `restbridge/weather/outdoor_c` at the next poll. Measurements are published without retain, so late subscribers must wait for the next poll.
+
+**Why filter by ID?** `$.sensors[0].temp` always selects the first sensor. Automatic suggestions infer unique keys from the current response. Check whether the suggested ID remains stable after the device restarts.
+
+Each rule must return exactly one number, string or boolean. If the indoor sensor disappears, the outdoor value is also skipped for that poll. Put optional readings in a separate source with a different subtopic if they can disappear independently. This adds another REST request.
+
+## FENECON with a single PV input
+
+The template queries two PV inputs through the read-only FEMS REST interface on port 8084. Replace `fems.local` with the actual hostname and enter the REST password. Check which addresses FEMS returns. If only `charger0` is available, remove all `pv2/` rules. For power alone, use this single rule.
+
+```text
+pv1/leistung_w = $[?@.address == "charger0/ActualPower"].value
+```
+
+With the default topics the result appears on `restbridge/fems/pv1/leistung_w`. Check the units reported by your device. Divide mV, mA or Wh by 1000 in Loxone to obtain V, A or kWh. Renaming a topic does not convert the value.
+
+## When can Loxone use a reading?
+
+Check both the service and the source. After a disconnect, the broker may still report the last successful source status.
+
+| Topic | What to check |
+| --- | --- |
+| `restbridge/status` | `1` means connected. A clean stop or the MQTT Last Will sets it to `0`. |
+| `restbridge/heartbeat` | Sent every 30 seconds. Reset a 90-second timer on each message. Treat readings as stale if it expires. |
+| `restbridge/fems/status` | Only `1` indicates that the last request and mapping succeeded. |
+| `restbridge/fems/last_success` | Compare the age with the polling interval. For a 60-second interval, a possible threshold is 150 seconds. |
+| `restbridge/fems/response_time` | REST request duration in milliseconds. |
+
+The broker retains status, last success and response time. After Loxone restarts, wait for a fresh measurement. Track failures separately so that missing power data cannot be mistaken for 0 W.
+
+`heartbeat` and `last_success` use Loxone time in seconds since 1 January 2009 UTC. Other systems can use `heartbeat_unix` and `last_success_unix`. With an empty base topic, service topics start with the plugin folder name.
+
+## Troubleshooting missing readings
+
+- **Nothing on `restbridge/#`** – Check the base topic, broker and subscriber permissions. Polling pauses while the broker is disconnected.
+- **Heartbeat present, source status 0** – Check that the source is enabled, verify credentials and inspect the preview. Use the final URL directly. Redirects are blocked and responses are limited to 1 MiB.
+- **Correct preview, unexpected topic** – Check the base topic, source subtopic and the name before the equals sign. Renaming a source preserves its saved subtopic.
+- **Intermittent failures** – Compare response time with the polling interval (5 to 86,400 seconds). Requests for the same source never overlap. Check `service.log` and its previous copy `previous.log` in the LoxBerry log manager.
+
+Use HTTPS where possible and a read-only account. Enter credentials in the dedicated fields. Protect configuration backups because manually entered passwords are stored in plain text.
+
+## Upgrading from an earlier version
+
+Back up the configuration before upgrading. For a single source from version 0.1.0, REST Bridge writes the new format on the first save or deletion. Restore the backup if you return to 0.1.0.
+
+If your sources use different brokers, check that all subscribers can access their topics on the shared broker before confirming the switch. Existing destinations remain in use until you confirm.

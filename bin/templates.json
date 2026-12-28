@@ -6,6 +6,6 @@
     "subtopic": "fems",
     "interval": 30,
     "mapping": "pv1/leistung_w = $[?@.address == \"charger0/ActualPower\"].value\npv1/spannung_mv = $[?@.address == \"charger0/Voltage\"].value\npv1/strom_ma = $[?@.address == \"charger0/Current\"].value\npv1/energie_wh = $[?@.address == \"charger0/ActualEnergy\"].value\npv2/leistung_w = $[?@.address == \"charger1/ActualPower\"].value\npv2/spannung_mv = $[?@.address == \"charger1/Voltage\"].value\npv2/strom_ma = $[?@.address == \"charger1/Current\"].value\npv2/energie_wh = $[?@.address == \"charger1/ActualEnergy\"].value",
-    "hint": "fems.local durch die FEMS-IP ersetzen und REST-Passwort eintragen."
+    "hint_key": "FEMS_HINT"
   }
 ]

@@ -1,0 +1,67 @@
+# REST Bridge für LoxBerry
+
+[English](../en/README.md) · [Projekt](../../README.md)
+
+Du brauchst LoxBerry 4, einen erreichbaren MQTT-Broker und eine HTTP(S)-Adresse, die bei einem GET-Aufruf JSON liefert. Installiere das Plugin-ZIP über die LoxBerry-Pluginverwaltung. Für den lokalen Broker übernimmt REST Bridge die LoxBerry-Zugangsdaten. Speichere die MQTT-Einstellungen einmal für alle Quellen.
+
+## Zwei Sensoren sicher auseinanderhalten
+
+Angenommen, eine Wetterstation liefert diese Antwort. Beim nächsten Abruf kann der Außensensor an zweiter Stelle stehen.
+
+```json
+{"sensors":[{"id":"outdoor","temp":7.5},{"id":"indoor","temp":21}]}
+```
+
+Prüfe mit **Konfiguration prüfen**, ob beide Kennungen in deiner Antwort vorkommen. Verwende als Basis-Topic `restbridge`, als Untertopic `wetter` und als Mapping diese beiden Zeilen.
+
+```text
+aussen_c = $.sensors[?@.id == "outdoor"].temp
+innen_c = $.sensors[?@.id == "indoor"].temp
+```
+
+Die Vorschau sollte außen **7,5** und innen **21** ergeben. Abonniere `restbridge/wetter/#`, aktiviere die Quelle und speichere sie. Beim nächsten Abruf solltest du auf `restbridge/wetter/aussen_c` den Wert `7.5` sehen. Messwerte werden ohne Retain gesendet. Wer später abonniert, wartet bis zum nächsten Abruf.
+
+**Warum ein Filter?** `$.sensors[0].temp` liefert immer den ersten Sensor. Die Automatik erkennt eindeutige Schlüssel nur anhand der aktuellen Antwort. Prüfe, ob die vorgeschlagene Kennung auch nach einem Neustart des Geräts gleich bleibt.
+
+Jede Zeile muss genau eine Zahl, einen Text oder einen Wahrheitswert liefern. Fehlt etwa der Innensensor, entfällt auch der Außenwert für diesen Durchlauf. Lege für gelegentlich fehlende Werte eine separate Quelle mit eigenem Untertopic an. Das verursacht eine zusätzliche REST-Abfrage.
+
+## FENECON mit nur einem PV-Eingang
+
+Die Vorlage fragt über die lesende FEMS-REST-Schnittstelle auf Port 8084 zwei PV-Eingänge ab. Ersetze `fems.local` durch den erreichbaren Hostnamen und trage das REST-Passwort ein. Prüfe, welche Adressen FEMS tatsächlich zurückgibt. Falls nur `charger0` vorhanden ist, entferne alle Zeilen mit `pv2/`. Für die Leistung allein genügt diese Zeile.
+
+```text
+pv1/leistung_w = $[?@.address == "charger0/ActualPower"].value
+```
+
+Das Ergebnis liegt bei den Standard-Topics auf `restbridge/fems/pv1/leistung_w`. Prüfe die Einheiten deiner Anlage. Für V, A oder kWh teile Werte aus mV, mA oder Wh in Loxone durch 1000. Der Topic-Name allein rechnet nichts um.
+
+## Wann darf Loxone einen Wert verwenden?
+
+Prüfe Dienst und Quelle gemeinsam. Nach einem Verbindungsabbruch kann der Broker für die Quelle noch den letzten erfolgreichen Status liefern.
+
+| Topic | Prüfung |
+| --- | --- |
+| `restbridge/status` | `1` bedeutet verbunden. Beim Stoppen oder per MQTT Last Will wird `0` gesendet. |
+| `restbridge/heartbeat` | Alle 30 Sekunden neu. Starte bei jeder Nachricht einen 90-Sekunden-Timer neu. Bei Ablauf sind die Daten veraltet. |
+| `restbridge/fems/status` | Nur bei `1` war der letzte Abruf samt Mapping erfolgreich. |
+| `restbridge/fems/last_success` | Vergleiche das Alter mit dem Abfrageintervall. Bei 60 Sekunden Intervall sind 150 Sekunden ein möglicher Grenzwert. |
+| `restbridge/fems/response_time` | Dauer der REST-Abfrage in Millisekunden. |
+
+Status, letzter Erfolg und Antwortzeit bleiben beim Broker gespeichert. Warte nach einem Neustart von Loxone auf einen neuen Messwert. Verwende bei Ausfall einen eigenen Fehlerzustand, damit etwa ein fehlender Leistungswert nicht als 0 W gilt.
+
+`heartbeat` und `last_success` zählen UTC-Sekunden seit dem 1. Januar 2009 für Loxone. Andere Systeme können `heartbeat_unix` und `last_success_unix` verwenden. Bei leerem Basis-Topic beginnen die Dienst-Topics mit dem Plugin-Ordnernamen.
+
+## Wenn Werte fehlen
+
+- **Keine Nachrichten unter `restbridge/#`** – Prüfe Basis-Topic, Broker und Leserechte des Abonnenten. Ohne Broker-Verbindung pausieren die REST-Abfragen.
+- **Heartbeat vorhanden, Quellenstatus 0** – Prüfe Aktivierung, Zugangsdaten und Vorschau. Verwende direkt die Ziel-URL. Weiterleitungen werden abgelehnt, Antworten sind auf 1 MiB begrenzt.
+- **Vorschau korrekt, falsches Topic** – Vergleiche Basis-Topic, Untertopic und den Namen links vom Gleichheitszeichen. Eine umbenannte Quelle behält ihr gespeichertes Untertopic.
+- **Sporadische Fehler** – Vergleiche die Antwortzeit mit dem Intervall (5 bis 86 400 Sekunden). Laufende Abrufe derselben Quelle überlappen sich nicht. Details stehen im LoxBerry-Log-Manager in `service.log` und in der Vorgängerdatei `previous.log`.
+
+Verwende möglichst HTTPS und ein Konto mit Leserechten. Zugangsdaten gehören in die dafür vorgesehenen Felder. Schütze Sicherungen der Konfiguration, da manuell eingegebene Passwörter unverschlüsselt gespeichert werden.
+
+## Wechsel von einer älteren Version
+
+Sichere vor dem Update die Konfiguration. Bei einer Einzelquelle aus Version 0.1.0 schreibt REST Bridge beim ersten Speichern oder Löschen das neue Format. Für eine Rückkehr zu 0.1.0 benötigst du die Sicherung.
+
+Falls Quellen bisher unterschiedliche Broker verwenden, prüfe vor dem Bestätigen des gemeinsamen Brokers, ob alle Empfänger dort ihre Topics abonnieren können. Bis zur Bestätigung bleiben die bisherigen Ziele erhalten.

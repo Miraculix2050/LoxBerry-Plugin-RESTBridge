@@ -1,4 +1,6 @@
 import base64
+import configparser
+from html import escape
 import signal
 import threading
 from functools import lru_cache
@@ -27,6 +29,27 @@ SOURCE = {k: v for k, v in DEFAULT.items() if k not in MQTT and k != "prefix"}
 SOURCE["subtopic"] = ""
 
 
+def language():
+    value = os.environ.get("RESTBRIDGE_LANG", "de").lower()
+    return "de" if value.startswith("de") else "en"
+
+
+@lru_cache(maxsize=2)
+def messages(lang):
+    local = Path(__file__).resolve().parent.parent / "templates" / "lang"
+    if not local.is_dir() and re.fullmatch(r"restbridge[0-9]*", ROOT.name) and len(ROOT.parents) >= 3:
+        local = ROOT.parents[2] / "templates" / "plugins" / ROOT.name / "lang"
+    directory = Path(os.environ.get("RESTBRIDGE_LANG_DIR", local))
+    parser = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+    parser.optionxform = str
+    parser.read([directory / "language_en.ini", directory / f"language_{lang}.ini"], encoding="utf-8-sig")
+    return dict(parser["RESTBRIDGE"])
+
+
+def tr(key, **params):
+    return messages(language())[key].format(**params)
+
+
 def config():
     if not FILE.exists():
         return dict(MQTT, base="restbridge"), {}
@@ -34,7 +57,7 @@ def config():
     if "mqtt" in raw:
         return raw["mqtt"], raw["sources"]
     if "sources" not in raw:
-        name = "FENECON" if "charger0/" in raw["mapping"] else "Datenquelle 1"
+        name = "FENECON" if "charger0/" in raw["mapping"] else tr("DEFAULT_SOURCE")
         raw = {"sources": {"legacy": dict(raw, name=name)}}
     sources = {}
     brokers = []
@@ -97,19 +120,19 @@ def valid_topic(s):
 def validate_url(c):
     url = parse.urlsplit(c["url"])
     if url.scheme not in ("http", "https") or not url.hostname or url.username is not None:
-        raise ValueError("HTTP(S)-URL ohne Zugangsdaten angeben.")
+        raise ValueError(tr("URL_INVALID"))
 
 
 def validate(c):
     validate_url(c)
     if not c["name"].strip():
-        raise ValueError("Name fehlt.")
+        raise ValueError(tr("NAME_MISSING"))
     if not valid_topic(c["prefix"]) or not c["host"].strip():
-        raise ValueError("Broker und Topic prüfen.")
+        raise ValueError(tr("BROKER_TOPIC"))
     if not 5 <= c["interval"] <= 86400 or not 1 <= c["port"] <= 65535:
-        raise ValueError("Intervall oder Port ungültig.")
+        raise ValueError(tr("INTERVAL_PORT"))
     if RESERVED.intersection(rules(c["mapping"])):
-        raise ValueError("Reserviertes MQTT-Topic für den Quellenstatus.")
+        raise ValueError(tr("RESERVED"))
 
 
 @lru_cache(maxsize=256)
@@ -125,13 +148,13 @@ def rules(text):
         name, sep, path = line.partition("=")
         name = name.strip()
         if not sep or not valid_topic(name) or name in result or not path.strip():
-            raise ValueError("Pro Zeile ein eindeutiges Topic = Datenpfad angeben.")
+            raise ValueError(tr("BAD_RULE"))
         path = path.strip()
         if path.startswith("$"):
             try:
                 expression(path)
             except jsonpath.JSONPathError as exc:
-                raise ValueError(f"Ungültiger JSONPath für {name}: {exc}") from None
+                raise ValueError(tr("BAD_PATH", name=name, exc=exc)) from None
         result[name] = path
     return result
 
@@ -153,7 +176,7 @@ def read(c):
     except error.HTTPError as e:
         raise ValueError("HTTP " + str(e.code)) from e
     if len(data) > 1048576:
-        raise ValueError("Antwort über 1 MiB.")
+        raise ValueError(tr("TOO_BIG"))
     return json.loads(data)
 
 
@@ -177,15 +200,15 @@ def values(data, mapping):
             item = data
         else:
             if not isinstance(data, (dict, list)):
-                raise ValueError("Für einen einzelnen Wert $ verwenden.")
+                raise ValueError(tr("SCALAR"))
             matches = list(islice(expression(path).finditer(data), 2))
             if not matches:
-                raise ValueError(f"Kein Treffer für {name}: {path}")
+                raise ValueError(tr("NO_MATCH", name=name, path=path))
             if len(matches) > 1:
-                raise ValueError(f"Mehrere Treffer für {name}. Filter oder Index ergänzen.")
+                raise ValueError(tr("MULTIPLE", name=name))
             item = matches[0].value
         if not isinstance(item, (str, int, float)):
-            raise ValueError("Kein Einzelwert für " + name)
+            raise ValueError(tr("NO_SCALAR", name=name))
         out[name] = item
     return out
 
@@ -198,7 +221,7 @@ def broker(c):
         ["/usr/bin/perl", "-I/opt/loxberry/libs/perllib", "-MLoxBerry::IO",
          "-MJSON::PP", "-e", script], timeout=5))
     if details["brokerhost"] not in ("localhost", "127.0.0.1", "::1") or details.get("tls"):
-        raise ValueError("Für externe Broker oder TLS bitte manuell konfigurieren.")
+        raise ValueError(tr("MANUAL"))
     return dict(c, host=details["brokerhost"], port=int(details["brokerport"]),
                 mqttuser=details["brokeruser"], mqttpass=details["brokerpass"], tls=False)
 
@@ -265,9 +288,9 @@ class Connection:
                 final = self.put(self.base, "status", 0)
                 final.wait_for_publish(timeout=3)
                 if not final.is_published():
-                    report("MQTT Offline-Meldung unbestätigt", "WARNING")
+                    report(tr("UNCONFIRMED"), "WARNING")
         except (ConnectionError, RuntimeError, ValueError):
-            report("MQTT beim Beenden nicht erreichbar", "WARNING")
+            report(tr("UNAVAILABLE"), "WARNING")
         finally:
             self.client.disconnect()
             self.client.loop_stop()
@@ -355,7 +378,14 @@ def connections(mqtt, sources):
 
 
 def run():
-    report(f"Dienst gestartet (PID {os.getpid()})")
+    if "RESTBRIDGE_LANG" not in os.environ:
+        try:
+            os.environ["RESTBRIDGE_LANG"] = subprocess.check_output(
+                ["/usr/bin/perl", "-I/opt/loxberry/libs/perllib", "-MLoxBerry::System",
+                 "-e", "print LoxBerry::System::lblanguage()"], text=True, timeout=5).strip()
+        except (OSError, subprocess.SubprocessError):
+            os.environ["RESTBRIDGE_LANG"] = "de"
+    report(tr("STARTED", pid=os.getpid()))
     stopping = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stopping.set())
@@ -387,7 +417,7 @@ def run():
                     fresh = link.ready.is_set()
                     if fresh:
                         link.ready.clear()
-                        report("MQTT verbunden")
+                        report(tr("MQTT_CONNECTED"))
                     for key, c in old.items():
                         if sources.get(key, {}).get("prefix") != c["prefix"]:
                             link.put(c["prefix"], "status", 0)
@@ -411,7 +441,7 @@ def run():
                             result = finish_job(jobs.pop(ident))
                             msg = send(link, c, result)
                             if "error" in result:
-                                report(f'{c["name"]} Fehler: {result["error"]}', "ERROR")
+                                report(f'{c["name"]} {tr("FAILED")}: {result["error"]}', "ERROR")
                             else:
                                 pending[ident] = (msg, c["name"], len(result["values"]))
                         if now >= due.get(ident, 0):
@@ -439,25 +469,25 @@ def run():
 def service(command):
     # The installer uses the same validated plugin folder as the systemd unit.
     if not re.fullmatch(r"restbridge[0-9]*", ROOT.name):
-        raise ValueError("Ungültiger Dienstname.")
+        raise ValueError(tr("UNIT_NAME"))
     unit = ROOT.name + ".service"
     if command not in ("status", "restart", "start", "stop"):
-        raise ValueError("Ungültige Dienstaktion.")
+        raise ValueError(tr("UNIT_ACTION"))
     try:
         if command != "status":
             subprocess.run(["/usr/bin/sudo", "-n", "/bin/systemctl", command, unit],
                            check=True, capture_output=True, timeout=15)
-            report("Dienstaktion " + command)
+            report(tr("SERVICE_ACTION") + " " + command)
         info = subprocess.check_output(
             ["/bin/systemctl", "show", unit, "-p", "LoadState", "-p", "ActiveState",
              "-p", "SubState", "-p", "MainPID"], text=True, timeout=5)
     except subprocess.TimeoutExpired:
-        raise ValueError("Zeitüberschreitung bei der Dienststeuerung.") from None
+        raise ValueError(tr("UNIT_TIMEOUT")) from None
     except (OSError, subprocess.CalledProcessError):
-        raise ValueError("Dienstaktion fehlgeschlagen. Bitte systemd und Berechtigungen prüfen.") from None
+        raise ValueError(tr("UNIT_ERROR")) from None
     props = dict(line.split("=", 1) for line in info.splitlines() if "=" in line)
     if props.get("LoadState") != "loaded":
-        raise ValueError("RESTBridge-Dienst nicht geladen.")
+        raise ValueError(tr("UNIT_MISSING"))
     return dict(state=props["ActiveState"], sub=props["SubState"], pid=int(props["MainPID"]))
 
 
@@ -475,27 +505,27 @@ def handle(payload, mqtt, sources):
     mixed = any("_legacy" in c for c in sources.values())
     if payload["action"] == "mqtt":
         if mixed and not payload.get("unify"):
-            raise ValueError("Übernahme für alle Quellen bestätigen.")
+            raise ValueError(tr("CONFIRM_ALL"))
         updated = {k: payload.get(k, v) for k, v in mqtt.items() if k != "mqttpass"}
         updated["mqttpass"] = payload.get("mqttpass", "")
         if not updated["mqttpass"] and not payload.get("clear_mqttpass"):
             if mqtt["mqttpass"] and any(updated[k] != mqtt[k] for k in ("host", "port", "tls", "mqttuser")):
-                raise ValueError("Broker geändert. Passwort neu eingeben oder löschen.")
+                raise ValueError(tr("BROKER_CHANGED"))
             updated["mqttpass"] = mqtt["mqttpass"]
         if updated["base"] and not valid_topic(updated["base"]):
-            raise ValueError("Ungültiges Basis-Topic.")
+            raise ValueError(tr("BAD_BASE"))
         if not updated["host"].strip() or not 1 <= updated["port"] <= 65535:
-            raise ValueError("Broker und Port prüfen.")
+            raise ValueError(tr("HOST_PORT"))
         broker(updated)
         for c in sources.values():
             c.pop("_legacy", None)
         save({"mqtt": updated, "sources": sources})
         return public_mqtt(updated)
     if mixed and payload["action"] == "save":
-        raise ValueError("Bitte zuerst den gemeinsamen MQTT-Broker speichern.")
+        raise ValueError(tr("SAVE_FIRST"))
     key = payload.get("id", "")
     if key and key not in sources:
-        raise ValueError("Quelle wurde entfernt. Bitte neu laden.")
+        raise ValueError(tr("REMOVED"))
     if payload["action"] == "delete" and key:
         del sources[key]
         save({"mqtt": mqtt, "sources": sources})
@@ -504,28 +534,28 @@ def handle(payload, mqtt, sources):
     c = {k: payload.get(k, v) for k, v in SOURCE.items()}
     if not c["password"] and not payload.get("clear_password"):
         if old["password"] and any(c[k] != old[k] for k in ("url", "user")):
-            raise ValueError("Ziel geändert. Passwort neu eingeben oder löschen.")
+            raise ValueError(tr("TARGET_CHANGED"))
         c["password"] = old["password"]
     validate_url(c)
     if payload["action"] == "check":
         data = read(c)
         count = len(data) if isinstance(data, (list, dict)) else 1
-        return {"message": f"Verbindung erfolgreich · gültiges JSON · {count} Einträge",
+        return {"message": tr("CONNECTED", count=count),
                 "data": data}
     if payload["action"] == "preview":
         data = read(c)
         return values(data, c["mapping"]) if c["mapping"].strip() else data
     if payload["action"] != "save" or not rules(c["mapping"]):
-        raise ValueError("Mindestens eine Zuordnung angeben.")
+        raise ValueError(tr("ONE_RULE"))
     if c["enabled"]:
         broker(mqtt)
     if not valid_topic(c["subtopic"]):
-        raise ValueError("Bitte ein gültiges Untertopic eingeben.")
+        raise ValueError(tr("BAD_SUB"))
     validate(runtime(mqtt, c))
     key = key or uuid.uuid4().hex
     for other, item in sources.items():
         if other != key and item["subtopic"] == c["subtopic"]:
-            raise ValueError("Bitte ein eigenes Untertopic je Quelle wählen.")
+            raise ValueError(tr("DUPLICATE"))
     sources[key] = c
     save({"mqtt": mqtt, "sources": sources})
     return {"sources": public(sources), "id": key}
@@ -539,21 +569,32 @@ def page():
         try:
             size = int(os.environ.get("CONTENT_LENGTH", "0"))
             if os.environ.get("HTTP_X_RESTBRIDGE") != "1" or not 0 < size <= 65536:
-                raise ValueError("Anfrage abgelehnt.")
+                raise ValueError(tr("REJECTED"))
             result = api(json.loads(sys.stdin.buffer.read(size)))
             body = json.dumps({"result": result}, allow_nan=False)
+        except json.JSONDecodeError:
+            body = json.dumps({"error": tr("INVALID_JSON")})
+        except (error.URLError, TimeoutError):
+            body = json.dumps({"error": tr("UNREACHABLE")})
         except ValueError as e:
             body = json.dumps({"error": str(e)})
         except Exception as e:
-            body = json.dumps({"error": type(e).__name__})
+            body = json.dumps({"error": tr("REQUEST_ERROR") + " (" + type(e).__name__ + ")"})
         print(body)
     else:
         templates = Path(__file__).with_name("templates.json")
         mqtt, sources = config()
-        model = dict(folder=ROOT.name, sources=public(sources), defaults=public({"new": SOURCE})["new"],
+        model = dict(language=language(), folder=ROOT.name, sources=public(sources), defaults=public({"new": SOURCE})["new"],
                      mqtt=public_mqtt(mqtt), mixed=any("_legacy" in c for c in sources.values()),
                      templates=json.loads(templates.read_bytes()))
         html = Path(__file__).with_name("ui.html").read_text(encoding="utf8")
+        html = html.replace("__LANG__", language())
+        labels = messages(language())
+        for template in model["templates"]:
+            if "hint_key" in template:
+                template["hint"] = labels[template.pop("hint_key")]
+        html = re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: escape(labels[m[1]]), html)
+        html = re.sub(r"__TEXT_([A-Z_]+)__", lambda m: json.dumps(labels[m[1]]).replace("<", "\\u003c"), html)
         print(html.replace("__CONFIG__", json.dumps(model).replace("<", "\\u003c")))
 
 

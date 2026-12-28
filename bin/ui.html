@@ -92,76 +92,76 @@
 #restbridge #rb-service-error{color:#982e35;max-width:290px}
 @media(max-width:520px){#restbridge .rb-service{gap:9px}#restbridge .rb-service img{width:48px;height:48px}#restbridge .rb-controls{padding-left:9px}#restbridge .rb-service :is(button,a){padding:8px}}
 </style>
-<div id="restbridge">
-<div class="rb-service" role="group" aria-label="REST Bridge-Dienst">
+<div id="restbridge" lang="__LANG__">
+<div class="rb-service" role="group" aria-label="{{SERVICE_LABEL}}">
 <img id="rb-icon" alt="REST Bridge">
 <div class="rb-controls">
-<strong>Dienst</strong>
+<strong>{{SERVICE}}</strong>
 <div class="rb-actions">
-<button type="button" id="rb-restart" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8.5 8.5 0 1 0-.6 6M20 4v6h-6" style="fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"/></svg>Neustart</button>
-<button type="button" id="rb-power" disabled><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 1.5 14 8 3 14.5Z"/></svg><span>Starten</span></button>
-<a id="rb-log" target="_blank" rel="noopener" title="Dienstprotokoll in LoxBerry öffnen">Log ↗</a>
+<button type="button" id="rb-restart" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8.5 8.5 0 1 0-.6 6M20 4v6h-6" style="fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"/></svg>{{RESTART}}</button>
+<button type="button" id="rb-power" disabled><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 1.5 14 8 3 14.5Z"/></svg><span>{{START}}</span></button>
+<a id="rb-log" target="_blank" rel="noopener" title="{{LOG_TITLE}}">Log ↗</a>
 </div>
-<p role="status"><span id="rb-health">Wird geprüft …</span><span id="rb-pid">PID: –</span></p>
+<p role="status"><span id="rb-health">{{CHECKING}}</span><span id="rb-pid">PID: –</span></p>
 <p id="rb-service-error" role="alert"></p>
 </div></div>
-<details class="rb-source" id="rb-mqtt"><summary><strong>MQTT · alle Datenquellen</strong><span id="rb-target"></span></summary>
+<details class="rb-source" id="rb-mqtt"><summary><strong>{{MQTT_TITLE}}</strong><span id="rb-target"></span></summary>
 <form autocomplete="off"><section>
-<label class="rb-wide"><input type="checkbox" name="local"> Lokalen LoxBerry-Broker automatisch verwenden</label>
+<label class="rb-wide"><input type="checkbox" name="local"> {{LOCAL}}</label>
 <label>Host<input name="host" required></label><label>Port<input type="number" min="1" max="65535" name="port" required></label>
-<label>Benutzer<input name="mqttuser"></label><label>Passwort<input type="password" name="mqttpass" autocomplete="new-password"></label>
-<label><input type="checkbox" name="clear_mqttpass"> MQTT-Passwort löschen</label>
-<label><input type="checkbox" name="tls"> TLS mit Zertifikatsprüfung</label>
-<label class="rb-wide">Basis-Topic<input name="base" placeholder="Optional"></label>
-<div class="rb-wide"><strong>Dienstüberwachung</strong>
+<label>{{USER}}<input name="mqttuser"></label><label>{{PASSWORD}}<input type="password" name="mqttpass" autocomplete="new-password"></label>
+<label><input type="checkbox" name="clear_mqttpass"> {{CLEAR_MQTT}}</label>
+<label><input type="checkbox" name="tls"> {{TLS}}</label>
+<label class="rb-wide">{{BASE}}<input name="base" placeholder="Optional"></label>
+<div class="rb-wide"><strong>{{MONITORING}}</strong>
 <p><code id="rb-online"></code> · 1 online, 0 offline (Last Will)</p>
-<p><code id="rb-heartbeat"></code> · alle 30 Sekunden, Loxone-Zeit. Für Unix-Zeit <code>_unix</code> anhängen.</p>
-<small>In Loxone bei 90 Sekunden ohne Heartbeat einen Ausfall melden.</small></div>
-<small>Leere Passwortfelder behalten gespeicherte Passwörter bei. Beim Wechsel des Ziels Passwörter neu eingeben oder löschen.</small>
+<p><code id="rb-heartbeat"></code> · {{BEAT}} <code>_unix</code> {{APPEND}}</p>
+<small>{{ALERT}}</small></div>
+<small>{{PASSWORD_HINT}}</small>
 </section>
-<footer><p role="status"></p><button class="primary">MQTT speichern</button></footer></form></details>
-<header><strong>Datenquellen</strong><div class="rb-actions"><select aria-label="Neue Quelle aus Vorlage" id="rb-templates"><option value="">+ Aus Vorlage …</option></select><button type="button" id="rb-add">+ Datenquelle</button></div></header>
+<footer><p role="status"></p><button class="primary">{{SAVE_MQTT}}</button></footer></form></details>
+<header><strong>{{SOURCES}}</strong><div class="rb-actions"><select aria-label="{{TEMPLATE_LABEL}}" id="rb-templates"><option value="">{{TEMPLATE}}</option></select><button type="button" id="rb-add">{{ADD_SOURCE}}</button></div></header>
 <div id="rb-sources"></div>
 <template id="rb-panel">
 <details class="rb-source">
 <summary><strong data-rb="title"></strong><span data-rb="interval"></span><span data-rb="state"></span></summary>
 <form data-rb="settings" autocomplete="off">
-<label class="rb-active"><input type="checkbox" name="enabled"><span>Datenquelle aktivieren<small>REST-Abfrage und MQTT-Versand im eingestellten Intervall</small></span></label>
+<label class="rb-active"><input type="checkbox" name="enabled"><span>{{ENABLE}}<small>{{ENABLE_HINT}}</small></span></label>
 <details class="rb-part" data-rb="restPart" open>
-<summary><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><strong>REST-Datenquelle</strong></summary>
+<summary><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><strong>{{REST}}</strong></summary>
 <section>
 <label class="rb-wide">Name<input required name="name" maxlength="80"></label>
 
 <small class="rb-wide" data-rb="hint"></small>
-<label class="rb-wide">GET-Adresse<input name="url" type="url" required placeholder="https://…"></label>
-<label>Basic Auth · Benutzer<input name="user"></label><label>Passwort<input type="password" name="password" autocomplete="new-password"></label>
-<label><input type="checkbox" name="clear_password"> REST-Passwort löschen</label>
-<label>Intervall in Sekunden<input type="number" min="5" max="86400" name="interval" required></label>
-<div class="rb-wide"><button data-rb="check" type="button">Konfiguration prüfen</button>
+<label class="rb-wide">{{URL}}<input name="url" type="url" required placeholder="https://…"></label>
+<label>{{AUTH}}<input name="user"></label><label>{{PASSWORD}}<input type="password" name="password" autocomplete="new-password"></label>
+<label><input type="checkbox" name="clear_password"> {{CLEAR_REST}}</label>
+<label>{{INTERVAL}}<input type="number" min="5" max="86400" name="interval" required></label>
+<div class="rb-wide"><button data-rb="check" type="button">{{CHECK}}</button>
 <p data-rb="checkResult" role="status"></p>
 <div data-rb="results" hidden>
-<details data-rb="rawDetails"><summary>JSON-Antwort anzeigen</summary><pre data-rb="raw"></pre></details>
+<details data-rb="rawDetails"><summary>{{RAW}}</summary><pre data-rb="raw"></pre></details>
 <div class="rb-options">
-<label>JSONPath-Adressierung<span class="rb-dropdown"><select data-rb="mode">
-<option value="auto">Automatisch</option><option value="index">Array-Index</option><option value="key">Eindeutiger Schlüssel</option>
+<label>{{MODE}}<span class="rb-dropdown"><select data-rb="mode">
+<option value="auto">{{AUTO}}</option><option value="index">{{INDEX}}</option><option value="key">{{UNIQUE}}</option>
 </select></span></label>
-<label data-rb="keyLabel" hidden>Schlüssel<span class="rb-dropdown"><select data-rb="key"></select></span></label>
+<label data-rb="keyLabel" hidden>{{KEY}}<span class="rb-dropdown"><select data-rb="key"></select></span></label>
 </div>
 <small data-rb="choice" role="status"></small>
-<div class="rb-caption"><span>Verfügbare Messwerte</span><span data-rb="count"></span></div>
-<div data-rb="paths" tabindex="0" role="region" aria-label="JSONPaths und Messwerte"></div><button hidden type="button" data-rb="more">Weitere Werte</button>
+<div class="rb-caption"><span>{{AVAILABLE}}</span><span data-rb="count"></span></div>
+<div data-rb="paths" tabindex="0" role="region" aria-label="{{REGION}}"></div><button hidden type="button" data-rb="more">{{MORE}}</button>
 </div></div></section></details>
 <details class="rb-part" data-rb="mappingPart" open>
-<summary><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4m-4 6v6h4"/></svg><strong>MQTT-Mapping</strong></summary>
+<summary><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4m-4 6v6h4"/></svg><strong>{{MAPPING}}</strong></summary>
 <section>
-<label class="rb-wide">Untertopic der Quelle<input name="subtopic" required placeholder="z. B. fems"></label>
+<label class="rb-wide">{{SUBTOPIC}}<input name="subtopic" required placeholder="{{SUB_EXAMPLE}}"></label>
 <small data-rb="topic"></small>
 <small data-rb="monitor"></small>
-<label class="rb-wide">Messwert-Topic = JSONPath<textarea name="mapping" rows="8" placeholder="temperatur = $.sensor.temperature"></textarea></label>
-<small>Eine Zuordnung pro Zeile. Jeder JSONPath muss genau einen Einzelwert liefern. Beispiel: <code>temperatur = $.sensoren[0].temperatur</code></small>
-<div class="rb-wide"><button type="button" data-rb="preview">Vorschau abrufen</button></div>
+<label class="rb-wide">{{MAP_LABEL}}<textarea name="mapping" rows="8" placeholder="{{MAP_EXAMPLE}}"></textarea></label>
+<small>{{MAP_HELP}} <code>{{ARRAY_EXAMPLE}}</code></small>
+<div class="rb-wide"><button type="button" data-rb="preview">{{PREVIEW}}</button></div>
 <pre class="rb-wide" data-rb="response" hidden></pre></section></details>
-<footer><button type="button" data-rb="remove"></button><p data-rb="status" role="status"></p><button class="primary">Speichern</button></footer></form></details>
+<footer><button type="button" data-rb="remove"></button><p data-rb="status" role="status"></p><button class="primary">{{SAVE}}</button></footer></form></details>
 </template></div>
 <script>
 (()=>{
@@ -181,31 +181,31 @@ async function updateService(command='status'){
  if(command!=='status'){
   power.disabled=restart.disabled=true;
   health.dataset.ok=false;
-  health.textContent='Bitte warten …';
+  health.textContent=__TEXT_WAIT__;
  }
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),22000);
  try{
   const response=await fetch(location.pathname,{method:'POST',signal:controller.signal,
-   headers:{'X-RestBridge':'1','Content-Type':'application/json'},
+   headers:{'X-RestBridge':'1','X-RestBridge-Lang':model.language,'Content-Type':'application/json'},
    body:JSON.stringify({action:'service',command})});
   const {result,error}=await response.json();
   if(error)throw new Error(error);
   const {state,sub,pid}=result;
   const running=state==='active'&&sub==='running'&&pid>0;
   const stopped=state==='inactive'||state==='failed';
-  health.textContent=running?'OK':({inactive:'Gestoppt',failed:'Fehler',activating:'Startet …',deactivating:'Stoppt …'})[state]||state;
+  health.textContent=running?'OK':({inactive:__TEXT_STOPPED__,failed:__TEXT_FAILED__,activating:__TEXT_STARTING__,deactivating:__TEXT_STOPPING__})[state]||state;
   health.dataset.ok=running;
   serviceUI('pid').textContent='PID: '+(pid||'–');
   power.dataset.command=stopped?'start':'stop';
-  power.querySelector('span').textContent=stopped?'Starten':'Stoppen';
+  power.querySelector('span').textContent=stopped?__TEXT_START__:__TEXT_STOP__;
   power.querySelector('path').setAttribute('d',stopped?'M3 1.5 14 8 3 14.5Z':'M2 2H14V14H2Z');
   power.disabled=!stopped&&!running;
   restart.disabled=!running;
   if(!stopped&&!running)delay=2000;
   serviceUI('service-error').textContent='';
  }catch(err){
-  health.dataset.ok=false;health.textContent='Unbekannt';
+  health.dataset.ok=false;health.textContent=__TEXT_UNKNOWN__;
   serviceUI('pid').textContent='PID: –';
   power.disabled=restart.disabled=true;
   serviceUI('service-error').textContent=err.message;
@@ -243,8 +243,8 @@ function showBroker(){
   const el=mf.namedItem(k);
   if(el)el[typeof v==='boolean'?'checked':'value']=v;
  }
- root.querySelector('#rb-target').textContent=model.mixed?'Mehrere bisherige Broker':
-  'Broker: '+(c.local?'LoxBerry (lokal)':c.host+':'+c.port)+' · Basis-Topic: '+(c.base||'–');
+ root.querySelector('#rb-target').textContent=model.mixed?__TEXT_MIXED__:
+  'Broker: '+(c.local?__TEXT_LOCAL_NAME__:c.host+':'+c.port)+' · '+__TEXT_BASE__+': '+(c.base||'–');
  toggleBroker();
 }
 function toggleBroker(){
@@ -258,18 +258,18 @@ try{globalPanel.open=sessionStorage.getItem(storageKey('mqtt'))==='1'}catch{}
 globalPanel.ontoggle=()=>remember('mqtt',globalPanel.open);
 mqttForm.onsubmit=async e=>{
  e.preventDefault();
- if(model.mixed&&!confirm('Alle bisherigen Broker durch diese gemeinsamen Einstellungen ersetzen?'))return;
+ if(model.mixed&&!confirm(__TEXT_UNIFY__))return;
  const body={action:'mqtt',unify:model.mixed};
  for(const el of mf)if(el.name)body[el.name]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
  mqttForm.inert=true;
  try{
-  const r=await fetch(location.pathname,{method:'POST',headers:{'X-RestBridge':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch(location.pathname,{method:'POST',headers:{'X-RestBridge':'1','X-RestBridge-Lang':model.language,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const {result,error}=await r.json();
   if(error){mqttStatus.textContent=error;return}
   model.mqtt=result;model.mixed=false;showBroker();
   for(const form of list.querySelectorAll('form'))form.dispatchEvent(new Event('basechange'));
-  mqttStatus.textContent='MQTT für alle Quellen gespeichert.';
- }catch{mqttStatus.textContent='Speichern fehlgeschlagen.'}
+  mqttStatus.textContent=__TEXT_MQTT_SAVED__;
+ }catch{mqttStatus.textContent=__TEXT_SAVE_FAILED__}
  finally{mqttForm.inert=false}
 };
 function uniqueKeys(array){
@@ -346,15 +346,15 @@ function source(current='',preset={}){
   if(suggest)fields.subtopic.value=fields.namedItem('name').value.trim().toLowerCase()
    .normalize('NFKD').replace(/\p{M}/gu,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   const first=fields.mapping.value.split('\n').find(line=>line.includes('='));
-  $('topic').textContent='Beispiel: '+[model.mqtt.base,fields.subtopic.value||'<Quelle>',first?.split('=')[0].trim()||'<Messwert>'].filter(Boolean).join('/');
-  $('monitor').textContent='Automatisch unter '+[model.mqtt.base,fields.subtopic.value||'<Quelle>'].filter(Boolean).join('/')+
+  $('topic').textContent=__TEXT_EXAMPLE__+': '+[model.mqtt.base,fields.subtopic.value||__TEXT_SOURCE__,first?.split('=')[0].trim()||__TEXT_READING__].filter(Boolean).join('/');
+  $('monitor').textContent=__TEXT_UNDER__+' '+[model.mqtt.base,fields.subtopic.value||__TEXT_SOURCE__].filter(Boolean).join('/')+
    '/ · status (1/0), last_success (Loxone), last_success_unix (Unix), response_time (ms)';
  }
  form.addEventListener('basechange',topic);
  function passwords(){
   const stored=model.sources[current]?.has_password;
   fields.password.placeholder=stored&&!fields.clear_password.checked?'********':'';
-  fields.password.title=fields.password.placeholder?'Passwort gespeichert':'';
+  fields.password.title=fields.password.placeholder?__TEXT_STORED__:'';
   fields.clear_password.disabled=!stored;
  }
  function populate(c){
@@ -366,11 +366,11 @@ function source(current='',preset={}){
    if(el)el[typeof v==='boolean'?'checked':'value']=v;
   }
   topic();passwords();
-  $('title').textContent=c.name||'Neue Datenquelle';
-  $('state').textContent=current?(c.enabled?'Aktiv':'Pausiert'):'Entwurf';
+  $('title').textContent=c.name||__TEXT_NEW__;
+  $('state').textContent=current?(c.enabled?__TEXT_ACTIVE__:__TEXT_PAUSED__):__TEXT_DRAFT__;
   $('state').classList.toggle('rb-on',!!current&&c.enabled);
   $('interval').textContent=c.interval+' s';
-  $('remove').textContent=current?'Quelle löschen':'Verwerfen';
+  $('remove').textContent=current?__TEXT_DELETE__:__TEXT_DISCARD__;
   $('hint').textContent=c.hint||'';
  }
  populate({...model.defaults,...model.sources[current],...preset});
@@ -404,11 +404,11 @@ function source(current='',preset={}){
    $('keyLabel').hidden=mode.value!=='key';
    const {rows,used,indexed}=paths(result.data,arrays,mode.value,key.value);
    const info=[];
-   if(used.size)info.push('Filter über '+[...used].map(k=>k||'""').join(', '));
-   if(indexed)info.push('Array-Index für '+indexed+(indexed===1?' Liste':' Listen')+
-    (mode.value==='index'?'':' ohne passenden Schlüssel'));
-   if(!arrays.size)info.push('Direkte JSON-Pfade ohne Listen');
-   $('choice').textContent=info.join(' · ')+'. Bereits übernommene Pfade bleiben erhalten.';
+   if(used.size)info.push(__TEXT_FILTER__+' '+[...used].map(k=>k||'""').join(', '));
+   if(indexed)info.push(__TEXT_ARRAY_COUNT__+' '+indexed+(indexed===1?' '+__TEXT_LIST__:' '+__TEXT_LISTS__)+
+    (mode.value==='index'?'':' '+__TEXT_NO_KEY__));
+   if(!arrays.size)info.push(__TEXT_DIRECT__);
+   $('choice').textContent=info.join(' · ')+'. '+__TEXT_KEEP_PATHS__;
    renderRows(rows);
   };
   mode.onchange=key.onchange=refresh;
@@ -429,7 +429,7 @@ function source(current='',preset={}){
     const val=document.createElement('span');
     val.textContent=String(value)+' '+unit;
     const add=document.createElement('button');
-    add.type='button';add.textContent='+ Übernehmen';
+    add.type='button';add.textContent=__TEXT_ADD__;
     add.onclick=()=>{
      const map=fields.mapping;
      const used=map.value.split('\n').map(l=>l.split('=')[0].trim());
@@ -453,7 +453,7 @@ function source(current='',preset={}){
   const used=fields.mapping.value.split('\n').map(l=>l.slice(l.indexOf('=')+1).trim());
   for(const btn of $('paths').querySelectorAll('button')){
    btn.disabled=used.includes(btn.dataset.path);
-   btn.textContent=btn.disabled?'Übernommen':'+ Übernehmen';
+   btn.textContent=btn.disabled?__TEXT_ADDED__:__TEXT_ADD__;
   }
  }
  form.oninput=e=>{
@@ -471,7 +471,7 @@ function source(current='',preset={}){
 async function submitAction(action){
  if(busy)return;
  const box=$(action==='preview'?'response':action==='check'?'checkResult':'status');
- box.hidden=false;box.textContent='Bitte warten …';
+ box.hidden=false;box.textContent=__TEXT_WAIT__;
  const body={action,id:current};
  for(const k of Object.keys(model.defaults).concat(["password","clear_password"])){
   if(k.startsWith("has_"))continue;
@@ -480,7 +480,7 @@ async function submitAction(action){
  if(action==='check')$('results').hidden=true;
  busy=true;form.inert=true;
  try{
-  const r=await fetch(location.pathname,{method:'POST',headers:{'X-RestBridge':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch(location.pathname,{method:'POST',headers:{'X-RestBridge':'1','X-RestBridge-Lang':model.language,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const {result,error}=await r.json();
   if(error)box.textContent=error;
   else if(action==='save'||action==='delete'){
@@ -490,13 +490,13 @@ async function submitAction(action){
    current=result.id;suggest=false;
    model.sources[current]=result.sources[current];
    populate(model.sources[current]);remember(current,panel.open);saveParts();
-   box.textContent='Gespeichert.';
+   box.textContent=__TEXT_SAVED__;
   }else if(action==='check')showCheck(result);
   else box.textContent=action==='preview'?JSON.stringify(result,null,2):result;
- }catch{box.textContent='Antwort des Plugins konnte nicht gelesen werden.'}
+ }catch{box.textContent=__TEXT_RESPONSE_ERROR__}
  finally{busy=false;form.inert=false}
 }
-$('remove').onclick=()=>{if(!current){panel.remove();return}if(confirm(model.sources[current].name+' wirklich löschen?'))submitAction('delete')};
+$('remove').onclick=()=>{if(!current){panel.remove();return}if(confirm(__TEXT_CONFIRM_DELETE__.replace('{name}',()=>model.sources[current].name)))submitAction('delete')};
 $('preview').onclick=()=>submitAction('preview');
 $('check').onclick=()=>submitAction('check');
 form.onsubmit=e=>{e.preventDefault();submitAction('save')};
