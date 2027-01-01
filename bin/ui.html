@@ -146,6 +146,7 @@
 <label><input type="checkbox" name="clear_password"> {{CLEAR_REST}}</label>
 <div class="rb-wide rb-trigger">
 <strong>{{TRIGGERS}}</strong>
+<label><input type="checkbox" name="initial"> {{INITIAL}}</label>
 <div class="rb-actions"><label><input type="checkbox" name="timed"> {{TIMED}}</label>
 <label class="rb-actions" data-rb="timer">{{INTERVAL}}<input type="number" min="5" max="86400" name="interval" required></label></div>
 <label><input type="checkbox" name="external"> {{EXTERNAL}}</label>
@@ -367,7 +368,7 @@ function source(current='',preset={}){
   $('trigger').textContent=[model.mqtt.base||model.folder,'trigger',fields.subtopic.value].join('/');
   $('copyTopic').disabled=!fields.subtopic.value;
   $('topicFeedback').textContent='';
-  fields.timed.setCustomValidity(fields.timed.checked||fields.external.checked?'':__TEXT_NEED_TRIGGER__);
+  fields.initial.setCustomValidity(fields.initial.checked||fields.timed.checked||fields.external.checked?'':__TEXT_NEED_TRIGGER__);
   const first=fields.mapping.value.split('\n').find(line=>line.includes('='));
   $('topic').textContent=__TEXT_EXAMPLE__+': '+[model.mqtt.base,fields.subtopic.value||__TEXT_SOURCE__,first?.split('=')[0].trim()||__TEXT_READING__].filter(Boolean).join('/');
   $('monitor').textContent=__TEXT_UNDER__+' '+[model.mqtt.base,fields.subtopic.value||__TEXT_SOURCE__].filter(Boolean).join('/')+
@@ -392,7 +393,7 @@ function source(current='',preset={}){
   $('title').textContent=c.name||__TEXT_NEW__;
   $('state').textContent=current?(c.enabled?__TEXT_ACTIVE__:__TEXT_PAUSED__):__TEXT_DRAFT__;
   $('state').classList.toggle('rb-on',!!current&&c.enabled);
-  $('interval').textContent=[c.timed?c.interval+' s':'',c.external?'MQTT':''].filter(Boolean).join(' + ');
+  $('interval').textContent=[c.initial?__TEXT_START_LABEL__:'',c.timed?c.interval+' s':'',c.external?'MQTT':''].filter(Boolean).join(' + ');
   $('now').disabled=!current||!c.enabled;
   $('remove').textContent=current?__TEXT_DELETE__:__TEXT_DISCARD__;
   $('hint').textContent=c.hint||'';

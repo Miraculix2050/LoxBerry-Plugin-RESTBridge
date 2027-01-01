@@ -42,7 +42,7 @@ class Review(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     b.read(self.sensor)
 
-    def test_reconnect_discards_previous_poll(self):
+    def test_config_change_discards_previous_poll(self):
         jobs, due, pending = {1: "old"}, {1: 20}, {1: "old"}
         with patch.object(b, "finish_job") as finish:
             b.discard_job(1, jobs, due, pending)

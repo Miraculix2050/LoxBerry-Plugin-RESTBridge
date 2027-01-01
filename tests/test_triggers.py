@@ -21,7 +21,7 @@ class TriggerTests(unittest.TestCase):
     def test_invalid_modes_and_topic_collisions(self):
         mqtt = dict(b.MQTT, base="restbridge")
         source = dict(b.SOURCE, name="Test", subtopic="errors", mapping="power=$",
-                      url="http://example.test", timed=False)
+                      url="http://example.test", initial=False, timed=False)
         with self.assertRaises(ValueError):
             b.validate(b.runtime(mqtt, source))
         source["external"] = True

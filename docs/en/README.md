@@ -31,9 +31,19 @@ Create a separate source with subtopic `fems-fehler` for faults so power reading
 
 Enable **Scheduled polling** at **3600 seconds** and **External MQTT trigger**. Enable and save the source. If a scheduled poll runs at 10:00 and an extra request arrives at 10:23, the next scheduled poll still runs at 11:00.
 
-- For on-demand polling only, disable scheduled polling. The source waits for a trigger even after a restart.
-- For the original interval mode, leave only scheduled polling enabled. At least one trigger must be selected.
+- For FEMS diagnostics on state changes, select **Poll once on startup and activation** and **External MQTT trigger**. Disable scheduled polling. This gives Loxone current values even if no state changes after a restart.
+- For strictly on-demand requests, enable only the external trigger. For a single request without repeats, enable only the startup option.
 - **Poll now** uses the saved active source and publishes readings to MQTT even when external triggering is off. Preview does not publish.
+
+### What changes in 0.12.0?
+
+Startup polling defaults to on for **existing sources** too. If a GET request causes an action or must only run on demand, disable the source before upgrading. Turn off startup polling before enabling it again.
+
+The first poll runs when MQTT connects. Enabling a source or changing its URL, source credentials, mapping, destination topic, Retain setting or triggers also reinitializes it. Renaming it alone has no effect. The first poll starts the regular interval. With startup polling off, the timer waits one full interval. A failed request waits for the next scheduled or explicit trigger.
+
+**Reconnecting to MQTT does not itself trigger a REST request.** The schedule continues. An overdue poll runs after reconnection. REST Bridge republishes the last source status, response time and available success timestamps. Only sources with Retain enabled also replay their last successful readings. A later failure remains visible as status `0`. Replayed readings keep the original success time.
+
+The cache lives in memory. On restart the service reports its own connection status. It publishes a new status for an active source only after a poll. Until then the broker may still supply a previous status. Check `last_success` too. A source without a successful poll has no new success timestamp.
 
 ### Virtual output in Loxone Config
 

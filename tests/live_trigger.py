@@ -32,7 +32,7 @@ def main():
         b.FILE = b.ROOT / "settings.json"
         source = dict(b.SOURCE, url=f"http://127.0.0.1:{server.server_port}/",
                       interval=12, mapping="power=$.power", enabled=True,
-                      timed=False, external=True, name="Test", subtopic="errors")
+                      initial=False, timed=False, external=True, name="Test", subtopic="errors")
         cfg = dict(mqtt=dict(b.MQTT, base=base), sources={"test": source})
         b.save(cfg)
         publish("1", True)
@@ -52,7 +52,7 @@ def main():
             b.api(dict(action="now", id="test"))
             expect("errors/power", "42")
             assert len(reads) == 2, reads
-            source.update(timed=True)
+            source.update(initial=True, timed=True)
             b.save(cfg)
             expect("errors/power", "42")
             time.sleep(3)

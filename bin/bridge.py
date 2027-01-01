@@ -28,7 +28,7 @@ DEFAULT = dict(name="", url="", user="", password="", host="localhost", port=188
                mapping="", enabled=False, tls=False, local=True)
 MQTT = {k: DEFAULT[k] for k in ("local", "host", "port", "mqttuser", "mqttpass", "tls")}
 SOURCE = {k: v for k, v in DEFAULT.items() if k not in MQTT and k != "prefix"}
-SOURCE.update(subtopic="", retain=True, timed=True, external=False)
+SOURCE.update(subtopic="", retain=True, initial=True, timed=True, external=False)
 
 
 def language():
@@ -59,6 +59,7 @@ def config():
     if "mqtt" in raw:
         for source in raw["sources"].values():
             source.setdefault("retain", False)
+            source.setdefault("initial", True)
             source.setdefault("timed", True)
             source.setdefault("external", False)
         return raw["mqtt"], raw["sources"]
@@ -144,7 +145,7 @@ def validate(c):
         raise ValueError(tr("NAME_MISSING"))
     if not valid_topic(c["prefix"]) or not c["host"].strip():
         raise ValueError(tr("BROKER_TOPIC"))
-    if not c.get("timed", True) and not c.get("external"):
+    if not any(c.get(k) for k in ("initial", "timed", "external")):
         raise ValueError(tr("NEED_TRIGGER"))
     if not 5 <= c["interval"] <= 86400 or not 1 <= c["port"] <= 65535:
         raise ValueError(tr("INTERVAL_PORT"))
@@ -288,7 +289,8 @@ class TriggerInbox:
         with self.lock:
             old = self.topics
             self.topics = topics
-            self.requests.clear()
+            self.requests.intersection_update(key for topic, key in topics.items()
+                                              if not fresh and old.get(topic) == key)
         for topic in old.keys() - topics.keys():
             if not fresh and client.unsubscribe(topic)[0]:
                 raise ConnectionError("MQTT unsubscribe")
@@ -537,8 +539,47 @@ def discard_job(ident, jobs, due, pending):
     pending.pop(ident, None)
 
 
+class LastPoll:
+    """In-memory only. A failed attempt must not erase the last success."""
+    def __init__(self):
+        self.success_time = None
+        self.values = {}
+        self.ms = None
+        self.ok = False
+
+    def record(self, c, result):
+        self.ok = "values" in result
+        self.ms = result.get("ms")
+        if self.ok:
+            self.success_time = result["time"]
+            self.values = result["values"] if c["retain"] else {}
+
+    def replay(self, link, c):
+        prefix = c["prefix"]
+        if self.ms is not None:
+            link.put(prefix, "response_time", self.ms)
+        if self.success_time is not None:
+            if c["retain"]:
+                for name, value in self.values.items():
+                    link.put(prefix, name, value, retain=True)
+            for name, value in stamps("last_success", self.success_time).items():
+                link.put(prefix, name, value)
+        link.put(prefix, "status", int(self.ok))
+
+
+def poll_identity(c):
+    # Display names, broker credentials and other sources' subscriptions
+    # do not change the REST request, its meaning or its schedule.
+    return tuple(c[k] for k in ("enabled", "url", "user", "password", "mapping",
+                                "prefix", "retain", "initial", "timed", "interval",
+                                "external")) + (Retained.endpoint(c),)
+
+
 def should_start(c, now, due, ident, requested):
-    if c["timed"] and now >= due.get(ident, 0):
+    if ident not in due:
+        due[ident] = now + c["interval"]
+        return c["initial"] or requested
+    if c["timed"] and now >= due[ident]:
         due[ident] = now + c["interval"]
         return True
     return requested
@@ -559,17 +600,34 @@ def run():
     manual = manual_socket()
     retained = Retained(ROOT / "retained.json")
     links, jobs, due, previous, pending = {}, {}, {}, {}, {}
+    cache, identities = {}, {}
     try:
         while not stopping.is_set():
             now = time.monotonic()
             groups = connections(*config())
             commands = requested_keys(manual)
+            # Schedule by source ID, independently of MQTT connection lifetime.
+            current = {key: c for sources in groups.values() for key, c in sources.items()}
+            updated = {key: poll_identity(c) for key, c in current.items() if c["enabled"]}
+            for key, identity in identities.items():
+                if updated.get(key) != identity:
+                    discard_job(key, jobs, due, pending)
+                    cache.pop(key, None)
+            identities = updated
             for group in list(links):
                 if group not in groups:
-                    links.pop(group).close(c["prefix"] for c in previous[group].values())
-            for key in set(jobs) | set(due) | set(pending):
-                if groups.get(key[0], {}).get(key[1]) != previous.get(key[0], {}).get(key[1]):
-                    discard_job(key, jobs, due, pending)
+                    links.pop(group).close(c["prefix"] for key, c in previous[group].items()
+                                           if current.get(key, {}).get("prefix") != c["prefix"])
+            completed = {}
+            for key, (proc, _, start) in list(jobs.items()):
+                if proc.poll() is None and now - start < 25:
+                    continue
+                result = finish_job(jobs.pop(key))
+                c = current[key]
+                cache.setdefault(key, LastPoll()).record(c, result)
+                completed[key] = result
+                if "error" in result:
+                    report(f'{c["name"]} {tr("FAILED")}: {result["error"]}', "ERROR")
             for group, sources in groups.items():
                 old = previous.get(group, {})
                 try:
@@ -577,9 +635,6 @@ def run():
                         links[group] = Connection(dict(group))
                     link = links[group]
                     if not link.connected.is_set():
-                        for key in sources:
-                            ident = (group, key)
-                            discard_job(ident, jobs, due, pending)
                         continue
                     fresh = link.ready.is_set()
                     if fresh:
@@ -596,32 +651,34 @@ def run():
                         if sources.get(key, {}).get("prefix") != c["prefix"]:
                             link.put(c["prefix"], "status", 0)
                     for key, c in sources.items():
-                        ident = (group, key)
-                        if fresh or c != old.get(key):
-                            discard_job(ident, jobs, due, pending)
+                        if not c["enabled"] and (fresh or c != old.get(key)):
                             link.put(c["prefix"], "status", 0)
+                        elif fresh and key in cache:
+                            entry = cache[key]
+                            if entry.values:
+                                retained.remember(endpoint, key, c, {"values": entry.values})
+                            entry.replay(link, c)
                     if fresh:
                         link.put(link.base, "status", 1)
                     if fresh or now >= link.next_beat:
                         link.heartbeat(now)
                     for key, c in sources.items():
-                        ident = (group, key)
                         if not c["enabled"]:
                             continue
                         requested = link.inbox.take(key) or key in commands
-                        if ident in jobs:
-                            proc, _, start = jobs[ident]
-                            if proc.poll() is None and now - start < 25:
-                                continue
-                            result = finish_job(jobs.pop(ident))
-                            retained.remember(endpoint, key, c, result)
-                            msg = send(link, c, result)
-                            if "error" in result:
-                                report(f'{c["name"]} {tr("FAILED")}: {result["error"]}', "ERROR")
-                            else:
-                                pending[ident] = (msg, c["name"], len(result["values"]))
-                        if should_start(c, now, due, ident, requested):
-                            jobs[ident] = start_job(key)
+                        if key in jobs:
+                            continue
+                        if key in completed:
+                            if not fresh:
+                                result = completed[key]
+                                retained.remember(endpoint, key, c, result)
+                                msg = send(link, c, result)
+                                if "values" in result:
+                                    pending[key] = (msg, c["name"], len(result["values"]))
+                            # A trigger arriving during this poll shares its result.
+                            requested = False
+                        if should_start(c, now, due, key, requested):
+                            jobs[key] = start_job(key)
                 except (ConnectionError, OSError, ValueError, subprocess.SubprocessError) as exc:
                     report("MQTT: " + type(exc).__name__, "ERROR")
                     if group in links:
@@ -630,16 +687,15 @@ def run():
                 if msg.is_published():
                     report(f"{name} MQTT OK: {count}")
                     del pending[ident]
-                elif ident[0] not in links:
-                    del pending[ident]
+
             previous = groups
             stopping.wait(1)
     finally:
         manual.close()
         for job in jobs.values():
             finish_job(job)
-        for group, link in links.items():
-            link.close(c["prefix"] for c in previous.get(group, {}).values())
+        for link in links.values():
+            link.close([])
 
 
 def service(command):
@@ -696,7 +752,7 @@ def check_topics(mqtt, sources):
 
 def handle(payload, mqtt, sources):
     # JSON booleans must not be interpreted as integers or vice versa.
-    fields = dict(DEFAULT, timed=True, external=False, retain=True, base="", subtopic="", clear_password=False,
+    fields = dict(DEFAULT, initial=True, timed=True, external=False, retain=True, base="", subtopic="", clear_password=False,
                   clear_mqttpass=False, unify=False, id="")
     if any(type(payload[k]) is not type(v) for k, v in fields.items() if k in payload):
         raise ValueError(tr("REJECTED"))
@@ -735,7 +791,7 @@ def handle(payload, mqtt, sources):
         return {"sources": public(sources), "id": next(iter(sources), "")}
     old = sources.get(key, SOURCE)
     c = {k: payload.get(k, v) for k, v in SOURCE.items()}
-    for flag in ("retain", "timed", "external"):
+    for flag in ("retain", "initial", "timed", "external"):
         c[flag] = payload.get(flag, old[flag])
     if not c["password"] and not payload.get("clear_password"):
         if old["password"] and any(c[k] != old[k] for k in ("url", "user")):

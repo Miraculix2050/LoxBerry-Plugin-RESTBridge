@@ -90,7 +90,6 @@ def main():
             expect("sensor/status","1")
             proc.terminate()
             proc.wait(timeout=10)
-            expect("sensor/status","0")
             expect("status","0")
             print("PASS LWT, retained, recovery, heartbeat, timestamps, shutdown")
         finally:

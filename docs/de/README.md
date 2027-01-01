@@ -31,9 +31,19 @@ Verwende für die Fehlerabfrage eine eigene Quelle mit dem Untertopic `fems-fehl
 
 Aktiviere **Zeitgesteuerte Abfrage** mit **3600 Sekunden** und **Externer Trigger über MQTT**. Aktiviere die Quelle und speichere sie. Bei einer Abfrage um 10:00 Uhr und einem zusätzlichen Trigger um 10:23 Uhr bleibt die nächste planmäßige Abfrage bei 11:00 Uhr.
 
-- Für reine Abfragen auf Anforderung schalte die Zeitsteuerung aus. Auch nach einem Neustart wartet die Quelle dann auf einen Trigger.
-- Für den bisherigen Intervallbetrieb genügt die Zeitsteuerung. Mindestens ein Auslöser muss ausgewählt bleiben.
+- Für FEMS-Diagnosen bei Zustandsänderungen wähle **Beim Start und Aktivieren einmalig abfragen** und **Externer Trigger über MQTT**. Lass die Zeitsteuerung aus. Nach einem Neustart erhält Loxone so auch ohne Zustandsänderung aktuelle Werte.
+- Für reine Abfragen auf Anforderung lasse nur den externen Trigger eingeschaltet. Für eine einmalige Abfrage ohne Wiederholung genügt die Initialabfrage allein.
 - **Jetzt abfragen** verwendet die gespeicherte aktive Quelle und sendet die Messwerte über MQTT. Das funktioniert auch ohne externen Trigger. Die Vorschau sendet nichts.
+
+### Was ändert sich ab 0.12.0?
+
+Die Initialabfrage ist auch für **bestehende Quellen** standardmäßig eingeschaltet. Wenn ein GET-Aufruf eine Aktion auslöst oder nur auf Anforderung erfolgen soll, deaktiviere die Quelle vor dem Update und schalte danach die Initialabfrage vor dem Aktivieren aus.
+
+Der erste Abruf erfolgt, sobald MQTT verbunden ist. Auch das Aktivieren und Änderungen an Adresse, Zugangsdaten der Quelle, Mapping, Ziel-Topic, Retain oder Auslösern starten die Quelle neu. Eine reine Umbenennung hat keine Auswirkung. Bei aktiver Zeitsteuerung beginnt das Intervall mit dem ersten Abruf. Ohne Initialabfrage wartet der Timer zunächst ein volles Intervall. Ein Fehler führt ohne weiteren Auslöser zu keinem erneuten Versuch.
+
+**Ein MQTT-Verbindungsabbruch löst keine zusätzliche REST-Abfrage aus.** Der Zeitplan läuft weiter. Ein inzwischen fälliger Abruf erfolgt nach der Wiederverbindung. REST Bridge sendet den letzten Quellenstatus, die Antwortzeit und vorhandene Erfolgszeitstempel erneut. Nur bei aktiviertem Retain sendet es auch die letzten erfolgreichen Messwerte erneut. Ein späterer Fehler bleibt als Status `0` sichtbar. Die alten Messwerte behalten ihren ursprünglichen Erfolgszeitpunkt.
+
+Der Zwischenspeicher liegt im Arbeitsspeicher. Beim Neustart meldet der Dienst seinen eigenen Verbindungszustand. Für aktive Quellen sendet er erst nach dem Abruf einen neuen Status. Der Broker kann bis dahin noch den alten Status liefern. Prüfe deshalb auch `last_success`. Ohne erfolgreichen Abruf wird kein Erfolgszeitpunkt erfunden.
 
 ### Virtueller Ausgang in Loxone Config
 
